@@ -32,7 +32,10 @@ wireless authentication or time-dependent outcomes.
 
 The owner ran `sudo ./backup-driver.sh` and reported `BACKUP_VERIFIED=yes
 OFFLINE_RECOVERY_READY=yes` for `/root/broadcom-driver-backup/full.20261226T073419Z.xbTACVMC`.
-Both saved modules passed the verifier. Boot-image identity is a separate check.
+Both saved modules passed the verifier. The owner also confirmed that the saved
+-48 initramfs matched the current boot image byte for byte and its wl srcversion
+`17EE991266391486EE9A1FD` matched the loaded module. This differs from the
+-48 on-disk module. Rollback therefore restores the saved boot images separately.
 Actual downgrade, module loading, authentication, suspend, band and
 power tests, throughput, latency and extended soak: **not run**. No speed or
 disconnect-rate improvement has been measured.

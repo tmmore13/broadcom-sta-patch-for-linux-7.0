@@ -6,13 +6,16 @@ snap=$(realpath -e -- "$2")
 if [[ $3 == --dry-run ]]; then
     echo "DRY RUN: only $pkg $experiment -> $stock"
     echo 'Save current files; unpack Ubuntu deb; restore local source, blacklist and MSI override before configure.'
-    echo "Rebuild DKMS for ${kernels[*]}; reinstate both original binaries; depmod. No reload."
+    echo "Rebuild DKMS for ${kernels[*]}; reinstate original binaries and exact boot images. No reload."
     if [[ $(installed "$pkg") != "installed $experiment" ]]; then echo 'Apply blocked: exact experiment is not installed.'; fi
 else
     (( EUID == 0 )) || fail 'root required to apply'
 fi
 verify "$snap"
 [[ $(installed "$pkg") == "installed $experiment" ]] || fail 'exact experiment required'
+receipt=$private/trial-${snap##*/}
+[[ -d $receipt && ! -L $receipt && $(stat -c %u:%a "$receipt") == 0:700 ]] || fail 'missing trusted install receipt'
+sha256sum /boot/initrd.img-7.0.0-{44,48}-generic | cmp - "$receipt/boot.sha256" || fail 'boot images changed since installation; review before rollback'
 [[ $(dpkg --print-architecture) == amd64 && -d /$src && ! -L /$src ]] || fail 'unexpected host or source'
 [[ $(realpath -e "/$dkmsdir/source") == "/$src" ]] || fail 'unexpected DKMS tree'
 # The package prerm removes all instances of this exact DKMS identity.
@@ -33,7 +36,7 @@ cd "$work"
 tar -C / -cf before.tar "${current[@]}" 2>/dev/null || fail 'cannot save pre-restore files'
 sha256sum before.tar > SHA256SUMS
 tar -xf "$snap/driver.tar"
-tar --acls --xattrs -xf "$snap/state.tar" "$src"
+tar --acls --xattrs -xf "$snap/state.tar" "$src" boot/initrd.img-7.0.0-{44,48}-generic
 [[ $(installed "$pkg") == "installed $experiment" ]] || fail 'package changed'
 trap 'echo "Rollback interrupted. Keep wl loaded; inspect pre-restore files before reboot." >&2' ERR
 umask 022
@@ -59,7 +62,14 @@ for k in "${kernels[@]}"; do
     done
     depmod -a "$k"
     cmp -s "$snap/$k.ko.zst" "$(modinfo -k "$k" -n wl)"
-    update-initramfs -u -k "$k"
+    # Package triggers may regenerate the image with the wrong historical wl.
+    # Publish the saved image atomically on the same filesystem.
+    stage=$(mktemp -d /boot/.wl-restore.XXXXXXXX)
+    cp -a "boot/initrd.img-$k" "$stage/image"
+    cmp "boot/initrd.img-$k" "$stage/image"
+    mv -T "$stage/image" "/boot/initrd.img-$k"
+    rmdir "$stage"
+    cmp "boot/initrd.img-$k" "/boot/initrd.img-$k"
 done
 [[ $(dkms status -m broadcom-sta -v "$ver") == "$expected" ]]
 echo 'Restored on disk. Running module unchanged.'
