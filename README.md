@@ -73,9 +73,93 @@ Performance and stability were measured over matched runtime windows (~1.3 hours
 
 ---
 
-## Building from Source
+## Installation Instructions
 
-To compile out-of-tree without installing or modifying system files:
+### Option A: Install via Prebuilt DKMS `.deb` Package (Quickest)
+
+An installable DKMS package is provided in `out/`. Installing it will register the patched driver with DKMS and build/install the module for your active kernels automatically:
+
+```bash
+sudo dpkg -i out/broadcom-sta-dkms_6.30.223.271-29ubuntu1+z840.1_amd64.deb
+```
+
+Then update your initramfs and load the module (or reboot):
+
+```bash
+# Update initramfs for your current kernel
+sudo update-initramfs -u -k $(uname -r)
+
+# Unload any conflicting open-source drivers and old module
+sudo modprobe -r b43 b43legacy b44 bcma brcm80211 brcmsmac ssb wl
+
+# Load the updated wl module
+sudo modprobe wl
+```
+
+---
+
+### Option B: Build from Source and Package
+
+1. Ensure standard kernel build dependencies and DKMS are installed:
+   ```bash
+   sudo apt-get install dkms build-essential linux-headers-generic
+   ```
+
+2. Compile and package the driver:
+   ```bash
+   ./build.sh
+   ```
+   This generates the verified `.deb` package in `out/`.
+
+3. Install the generated `.deb` as shown in Option A.
+
+---
+
+### Option C: Remote-Safe Guarded Installation (Automated Rollback)
+
+If you manage your machine over RDP/SSH and want protection against network loss:
+
+1. **Create an offline backup snapshot:**
+   ```bash
+   sudo ./backup-driver.sh
+   ```
+   Note the snapshot path printed (e.g., `/root/broadcom-driver-backup/full.<TIMESTAMP>.<SUFFIX>`).
+
+2. **Run guarded install:**
+   ```bash
+   sudo systemd-run --unit=wl-z840-install --wait --collect \
+     "$PWD/install.sh" --install-with-one-fallback-reboot \
+     /root/broadcom-driver-backup/full.<TIMESTAMP>.<SUFFIX>
+   ```
+
+3. **Reboot the system.** If network connectivity is not re-established within 4 minutes, or RDP is not confirmed within 15 minutes, the system automatically rolls back to the original driver and reboots back into safety.
+
+4. **Confirm successful trial:**
+   Once logged back in over RDP, disarm the watchdog:
+   ```bash
+   sudo ./confirm-rdp.sh
+   ```
+
+---
+
+### Uninstallation / Rollback
+
+To restore your system's stock driver completely offline:
+
+```bash
+# Verify the backup integrity
+sudo ./verify-backup.sh /root/broadcom-driver-backup/full.<TIMESTAMP>.<SUFFIX>
+
+# Perform dry-run preflight
+sudo ./restore-driver.sh --snapshot /root/broadcom-driver-backup/full.<TIMESTAMP>.<SUFFIX> --dry-run
+
+# Apply rollback
+sudo ./restore-driver.sh --snapshot /root/broadcom-driver-backup/full.<TIMESTAMP>.<SUFFIX> --apply-z840-rollback
+```
+
+---
+
+## Building from Source (Without Installing)
 
 ```bash
 ./build.sh
