@@ -2,3 +2,4 @@
 50-avoid-uninitialized-radio-state-on-query-error.patch
 51-retain-installed-explicit-BSSID-selection.patch
 52-pin-BSS-through-connect-and-roam-completion.patch
+53-preserve-pending-joins-across-stray-link-down.patch

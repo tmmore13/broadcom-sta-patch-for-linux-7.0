@@ -1,0 +1,62 @@
+--- a/amd64/src/wl/sys/wl_cfg80211_hybrid.c
++++ b/amd64/src/wl/sys/wl_cfg80211_hybrid.c
+@@ -1134,7 +1134,7 @@
+ 
+ 	WL_DBG(("Reason %d\n", reason_code));
+ 
+-	if (wl->profile->active) {
++	if (wl->profile->active || test_bit(WL_STATUS_CONNECTING, &wl->status)) {
+ 		memcpy(&scbval.ea, &wl->bssid, ETHER_ADDR_LEN);
+ 		scbval.val = htod32(reason_code);
+ 		err = wl_dev_ioctl(dev, WLC_DISASSOC, &scbval, sizeof(scbval));
+@@ -1142,6 +1142,9 @@
+ 			WL_ERR(("error (%d)\n", err));
+ 			return err;
+ 		}
++		if (test_and_clear_bit(WL_STATUS_CONNECTING, &wl->status))
++			cfg80211_connect_timeout(dev, NULL, NULL, 0, GFP_KERNEL,
++					 NL80211_TIMEOUT_UNSPECIFIED);
+ 	} else {
+ 	    return -EIO;
+ 	}
+@@ -2235,18 +2238,20 @@
+ 			wl_link_up(wl);
+ 			wl_bss_connect_done(wl, ndev, e, data, true);
+ 		}
+-		else if ((event == WLC_E_LINK && ~(flags & WLC_EVENT_MSG_LINK)) ||
++		else if ((event == WLC_E_LINK && !(flags & WLC_EVENT_MSG_LINK)) ||
+ 			event == WLC_E_DEAUTH_IND || event == WLC_E_DISASSOC_IND) {
+-#if LINUX_VERSION_CODE < KERNEL_VERSION(4,2,0)
+-			cfg80211_disconnected(ndev, 0, NULL, 0, GFP_KERNEL);
+-#else
+-			cfg80211_disconnected(ndev, 0, NULL, 0, false, GFP_KERNEL);
+-#endif
+-			clear_bit(WL_STATUS_CONNECTED, &wl->status);
+-			wl_link_down(wl);
+-			wl_init_prof(wl->profile);
+-		}
+-		else if (event == WLC_E_SET_SSID && status == WLC_E_STATUS_NO_NETWORKS) {
++			/* A link-down from the previous AP can arrive mid-join.
++			 * SET_SSID supplies the terminal join status. */
++			if (test_and_clear_bit(WL_STATUS_CONNECTED, &wl->status)) {
++				u16 reason = event == WLC_E_LINK ? 0 : dtoh32(e->reason);
++
++				wl_link_down(wl);
++				if (!test_bit(WL_STATUS_CONNECTING, &wl->status))
++					wl_init_prof(wl->profile);
++				cfg80211_disconnected(ndev, reason, NULL, 0, false, GFP_KERNEL);
++			}
++		}
++		else if (event == WLC_E_SET_SSID && status != WLC_E_STATUS_SUCCESS) {
+ 			wl_bss_connect_done(wl, ndev, e, data, false);
+ 		}
+ 		else {
+@@ -2283,7 +2288,7 @@
+ 			set_bit(WL_STATUS_CONNECTED, &wl->status);
+ 			wl->profile->active = true;
+ 		}
+-		else if ((event == WLC_E_LINK && ~(flags & WLC_EVENT_MSG_LINK)) ||
++		else if ((event == WLC_E_LINK && !(flags & WLC_EVENT_MSG_LINK)) ||
+ 			event == WLC_E_DEAUTH_IND || event == WLC_E_DISASSOC_IND) {
+ 			clear_bit(WL_STATUS_CONNECTED, &wl->status);
+ 			wl_link_down(wl);
