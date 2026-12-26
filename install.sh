@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$(realpath "$0")")"
 source ./verify-backup.sh
 [[ $# == 2 && $1 == --approved-install && $EUID == 0 ]] || fail 'requires approval, root and --approved-install FULL_SNAPSHOT'
-verify "$2"
+"$here/check-boot-module.sh" "$2"
 [[ $(installed "$pkg") == "installed $stock" ]] || fail 'wrong installed version'
 [[ $(uname -r) == "${kernels[0]}" || $(uname -r) == "${kernels[1]}" ]] || fail 'untested kernel'
 [[ $(dkms status -m broadcom-sta -v "$ver") == "$(printf "broadcom-sta/$ver, %s, x86_64: installed\n" "${kernels[@]}")" ]] || fail 'unexpected DKMS inventory'

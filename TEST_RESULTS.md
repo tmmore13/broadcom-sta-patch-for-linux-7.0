@@ -30,6 +30,9 @@ The harness also asserts single success after duplicate link-up and a single can
 disconnect after deauth plus link-down. It does not simulate locking, real firmware,
 wireless authentication or time-dependent outcomes.
 
-Full backup, actual downgrade, module loading, authentication, suspend, band and
+The owner ran `sudo ./backup-driver.sh` and reported `BACKUP_VERIFIED=yes
+OFFLINE_RECOVERY_READY=yes` for `/root/broadcom-driver-backup/full.20261226T073419Z.xbTACVMC`.
+Both saved modules passed the verifier. Boot-image identity is a separate check.
+Actual downgrade, module loading, authentication, suspend, band and
 power tests, throughput, latency and extended soak: **not run**. No speed or
 disconnect-rate improvement has been measured.

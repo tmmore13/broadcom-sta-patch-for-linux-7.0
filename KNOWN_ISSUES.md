@@ -1,8 +1,8 @@
 # Remaining risks
 
-* Installation is blocked pending a full root snapshot and explicit approval.
-  The latest unprivileged check intentionally returns 20. The partial snapshot cannot
-  preserve root-only credentials or initramfs. Package maintainer scripts can replace
+* The owner reported successful full backup verification. Installation remains
+  blocked pending boot-module identity verification and explicit approval.
+  Package maintainer scripts can replace
   the on-disk modules and regenerate boot artifacts. A test signature is not a trusted MOK.
 * Only Ubuntu amd64 7.0.0-44/-48 generic were built. Newer DKMS matches need testing.
   The build relies on internal kbuild variables. The inherited combined-object exception

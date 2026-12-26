@@ -16,6 +16,11 @@ sudo ./verify-backup.sh "$snap"
 
 Require exit zero and `BACKUP_VERIFIED=yes OFFLINE_RECOVERY_READY=yes`. Keep the exact path. The full snapshot is root-private (700 directory, 600 files). `state.tar` includes **credentials**: netplan, persistent and runtime NetworkManager profiles, plus DKMS state and overrides, modprobe settings, common and generic headers and both initramfs images. Never upload it or extract it over `/`. The scripts collect no journals. Protect earlier snapshots as potentially sensitive too.
 
+Run `sudo ./check-boot-module.sh "$snap"` before considering an upgrade. The active
+-48 source identifier differs from the saved on-disk file. Regenerating initramfs
+from that file alone may change which driver runs after a reboot. Verify the archived
+boot copy separately; matching srcversion is evidence of source identity only.
+
 Backup uses the local APT index and the exact Ubuntu amd64 package from the APT cache, the prior `20261226T041905Z/pristine-packages` snapshot or `research/community/baseline/`. Verification uses a pinned Ubuntu APT SHA-256 offline. The manifest detects corruption; authenticity depends on trusted scripts and root-only storage. The root snapshot includes GRUB configuration and the original source with metadata, plus copies of the recovery scripts (invoke using `sudo bash` from their trusted location). `driver.tar` separately normalizes ownership and time for repeatable comparison. `tools.tar` contains package-owned userspace files from the listed build dependencies. These and the header copies are for manual recovery. This targets the same functional OS with installed build tools, signing setup, headers and both kernel trees. It cannot repair a damaged OS.
 
 ## Offline rollback from the experiment only

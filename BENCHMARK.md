@@ -20,6 +20,13 @@ timeout messages and 35 status-16 reports. These counts may describe overlapping
 attempts. The historical trace spans different builds. Candidate hardware measurements
 are unavailable; see TEST_RESULTS.md for the isolated comparison.
 
+At 2026-12-26 07:35:36 UTC (16,289 seconds uptime), the current -48 boot
+logged 4 connections, 10 disconnects (8 locally generated), 4 authentication
+timeouts, 8 status-16 reports, zero scan failures and one each of the thunk
+and sme.c:845 warnings. Running srcversion `17EE991266391486EE9A1FD` matches
+an isolated stock Ubuntu plus MSI build. The -48 file on disk is different:
+`1FD04EB43C22478AEA12D29`. Do not attribute this boot to the local source edits.
+
 ## Optional live check
 
 Only with authorization, run `./benchmark-driver.sh --active PRIVATE_IPV4`
