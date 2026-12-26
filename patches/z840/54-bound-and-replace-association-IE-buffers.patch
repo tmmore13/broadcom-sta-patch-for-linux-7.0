@@ -1,0 +1,70 @@
+--- a/amd64/src/wl/sys/wl_cfg80211_hybrid.c
++++ b/amd64/src/wl/sys/wl_cfg80211_hybrid.c
+@@ -2361,42 +2361,39 @@
+ 	u32 resp_len;
+ 	s32 err = 0;
+ 
++	u8 *req = NULL, *resp = NULL;
++
+ 	err = wl_dev_bufvar_get(ndev, "assoc_info", wl->extra_buf, WL_ASSOC_INFO_MAX);
+-	if (err) {
+-		WL_ERR(("could not get assoc info (%d)\n", err));
+-		return err;
+-	}
++	if (err)
++		return err;
+ 	assoc_info = (struct wl_cfg80211_assoc_ielen *)wl->extra_buf;
+-	req_len = assoc_info->req_len;
+-	resp_len = assoc_info->resp_len;
++	req_len = dtoh32(assoc_info->req_len);
++	resp_len = dtoh32(assoc_info->resp_len);
++	if (req_len > WL_ASSOC_INFO_MAX || resp_len > WL_ASSOC_INFO_MAX)
++		return -EMSGSIZE;
+ 	if (req_len) {
+ 		err = wl_dev_bufvar_get(ndev, "assoc_req_ies", wl->extra_buf, WL_ASSOC_INFO_MAX);
+-		if (err) {
+-			WL_ERR(("could not get assoc req (%d)\n", err));
++		if (err)
+ 			return err;
+-		}
+-		conn_info->req_ie_len = req_len;
+-		conn_info->req_ie =
+-		    kmemdup(wl->extra_buf, conn_info->req_ie_len, GFP_KERNEL);
+-	} else {
+-		conn_info->req_ie_len = 0;
+-		conn_info->req_ie = NULL;
++		req = kmemdup(wl->extra_buf, req_len, GFP_KERNEL);
++		if (!req)
++			return -ENOMEM;
+ 	}
+ 	if (resp_len) {
+ 		err = wl_dev_bufvar_get(ndev, "assoc_resp_ies", wl->extra_buf, WL_ASSOC_INFO_MAX);
+-		if (err) {
+-			WL_ERR(("could not get assoc resp (%d)\n", err));
+-			return err;
+-		}
+-		conn_info->resp_ie_len = resp_len;
+-		conn_info->resp_ie =
+-		    kmemdup(wl->extra_buf, conn_info->resp_ie_len, GFP_KERNEL);
+-	} else {
+-		conn_info->resp_ie_len = 0;
+-		conn_info->resp_ie = NULL;
+-	}
+-	WL_DBG(("req len (%d) resp len (%d)\n", conn_info->req_ie_len,
+-		conn_info->resp_ie_len));
++		if (!err)
++			resp = kmemdup(wl->extra_buf, resp_len, GFP_KERNEL);
++		if (!resp) {
++			kfree(req);
++			return err ? err : -ENOMEM;
++		}
++	}
++	kfree(conn_info->req_ie);
++	kfree(conn_info->resp_ie);
++	conn_info->req_ie = req;
++	conn_info->resp_ie = resp;
++	conn_info->req_ie_len = req_len;
++	conn_info->resp_ie_len = resp_len;
+ 
+ 	return err;
+ }
