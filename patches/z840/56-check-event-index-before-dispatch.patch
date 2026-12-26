@@ -1,0 +1,11 @@
+--- a/amd64/src/wl/sys/wl_cfg80211_hybrid.c
++++ b/amd64/src/wl/sys/wl_cfg80211_hybrid.c
+@@ -2872,7 +2872,7 @@
+ 			WL_ERR(("eqeue empty..\n"));
+ 			BUG();
+ 		}
+-		if (wl->el.handler[e->etype]) {
++		if (e->etype < ARRAY_SIZE(wl->el.handler) && wl->el.handler[e->etype]) {
+ 			WL_DBG(("event type (%d)\n", e->etype));
+ 			wl->el.handler[e->etype] (wl, wl_to_ndev(wl), &e->emsg, e->edata);
+ 		} else {
