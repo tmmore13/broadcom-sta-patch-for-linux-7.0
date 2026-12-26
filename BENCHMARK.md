@@ -76,6 +76,22 @@ The candidate had no kernel warnings and one unscoped signal monitoring warning.
 The old boot's first gap occurred later; this is insufficient evidence of a change
 in stability. Any unmatched gap at the cutoff is reported separately from the mean.
 
+### First matched window spanning an earlier interruption
+
+At 486 seconds, the previous boot had four locally generated disconnect notifications
+in one 28.73-second gap, two authentication timeouts, one status-16 event, and one
+kernel warning. The candidate had zero of each and one unscoped signal monitoring
+warning. There is no candidate reconnection duration to report. NetworkManager
+marked wls5 unmanaged immediately before the previous interruption, with no
+equivalent transition in the candidate window. This difference in conditions
+precludes attributing the result to the driver.
+
+The candidate's early interface sample showed 42,756 received and 78,709 sent
+packets with zero reported RX/TX errors. `wl_linux.c` copies interface counts
+from the vendor statistics structure. Its byte counters are 32-bit and can wrap;
+the same assignment block does not populate drop counters. A single snapshot
+does not establish throughput, end-to-end loss or lack of regressions.
+
 ## Optional live check
 
 Only with authorization, run `./benchmark-driver.sh --active PRIVATE_IPV4`
