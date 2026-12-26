@@ -39,3 +39,10 @@ Both saved modules passed the verifier. The owner also confirmed that the saved
 Actual downgrade, module loading, authentication, suspend, band and
 power tests, throughput, latency and extended soak: **not run**. No speed or
 disconnect-rate improvement has been measured.
+
+`python3 -B test-guard.py`: seven simulated scenarios passed with mocked clock,
+network, systemd, restore and reboot calls. No Wi-Fi triggered recovery at 240 s;
+no confirmation at 900 s. Confirmation, transient loss, failure to restore, a
+second trial boot and the original installation boot were also checked.
+`systemd-analyze verify` accepted the unit. Live preflight found connected wls5,
+gateway replies and established xrdp. No real automatic recovery has been exercised.

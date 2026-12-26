@@ -23,6 +23,30 @@ boot copy separately; matching srcversion is evidence of source identity only.
 
 Backup uses the local APT index and the exact Ubuntu amd64 package from the APT cache, the prior `20261226T041905Z/pristine-packages` snapshot or `research/community/baseline/`. Verification uses a pinned Ubuntu APT SHA-256 offline. The manifest detects corruption; authenticity depends on trusted scripts and root-only storage. The root snapshot includes GRUB configuration and the original source with metadata, plus copies of the recovery scripts (invoke using `sudo bash` from their trusted location). `driver.tar` separately normalizes ownership and time for repeatable comparison. `tools.tar` contains package-owned userspace files from the listed build dependencies. These and the header copies are for manual recovery. This targets the same functional OS with installed build tools, signing setup, headers and both kernel trees. It cannot repair a damaged OS.
 
+## Remote trial
+
+The guarded installer requires `--install-with-one-fallback-reboot` and a full
+snapshot. This flag explicitly authorizes a single conditional recovery reboot.
+It does not initiate the first reboot. Run the installer as a system service so
+an interrupted desktop session does not interrupt dpkg. Do not reboot on a
+failed or incomplete installation. Inspect `sudo journalctl -u wl-z840-install`
+locally. Require the `Guard armed for next boot` message.
+
+On the next boot the local `wl-z840-guard.service` checks NetworkManager,
+the wls5 default route and a numeric gateway ping. It initiates rollback after
+240 seconds of continuous failure or 900 seconds of boot uptime without explicit
+confirmation. A second boot during an unresolved trial also triggers rollback.
+The thresholds start recovery; the DKMS rebuild and reboot take additional time.
+
+Reconnect via RDP, verify the network, then run `sudo ./confirm-rdp.sh` from this
+project within the deadline to keep the driver. Acceptance requires the trial
+module, a live RDP TCP connection, active xrdp and 30 seconds of stable networking.
+Wait for `Accepted`. This is a one-time guard. After acceptance or successful
+rollback the marker is removed and the unit disabled. It cannot recover a kernel
+hang, failure before systemd starts, or damaged backup. If verification or
+restoration fails it blocks the automatic reboot. Arrange independent access if
+loss of the RDP connection is unacceptable.
+
 ## Offline rollback from the experiment only
 
 Use the same `snap` value. The dry run reports a block on the original package. After installing **only** `broadcom-sta-dkms 6.30.223.271-29ubuntu1+z840.1`, review the preflight from a local console. Keep the current session running and check space in `/root`, `/usr`, `/var` and `/boot`.

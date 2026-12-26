@@ -1,7 +1,7 @@
 # Remaining risks
 
 * The owner reported successful full backup and boot-module identity verification.
-  Installation remains blocked pending explicit approval.
+  The remote trial requires local sudo authentication and conditional reboot consent.
   Package maintainer scripts can replace
   the on-disk modules and regenerate boot artifacts. A test signature is not a trusted MOK.
 * Only Ubuntu amd64 7.0.0-44/-48 generic were built. Newer DKMS matches need testing.

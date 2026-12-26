@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")"
 source ./verify-backup.sh
-[[ $# == 2 && $1 == --approved-install && $EUID == 0 ]] || fail 'requires approval, root and --approved-install FULL_SNAPSHOT'
+[[ $# == 2 && $1 == --install-with-one-fallback-reboot && $EUID == 0 ]] || fail 'requires approval, root and --install-with-one-fallback-reboot FULL_SNAPSHOT'
 "$here/check-boot-module.sh" "$2"
 snap=$(realpath -e "$2")
 receipt=$private/trial-${snap##*/}
@@ -19,13 +19,46 @@ done
 candidate=out/${pkg}_${experiment}_amd64.deb
 sha256sum "$candidate" | cmp - out/SHA256SUMS
 [[ $(dpkg-deb -f "$candidate" Version) == "$experiment" && $(dpkg-deb -f "$candidate" Package) == "$pkg" ]] || fail 'wrong package'
+unit=wl-z840-guard.service
+[[ ! -e /etc/systemd/system/$unit && ! -L /etc/systemd/system/$unit ]] || fail 'existing guard; inspect it first'
+[[ $snap =~ ^/root/broadcom-driver-backup/full\.[a-zA-Z0-9.]+$ ]] || fail 'bad snapshot path'
+systemctl is-enabled --quiet xrdp
+systemctl is-enabled --quiet NetworkManager
+python3 rdp-guard.py check
 mkdir -m700 "$receipt"
-install -m700 restore-driver.sh verify-backup.sh "$receipt/"
+install -m700 restore-driver.sh verify-backup.sh rdp-guard.py "$receipt/"
 install -m600 RECOVERY.md "$receipt/"
 install -m600 "$candidate" "$receipt/candidate.deb"
 printf '%s  %s\n' ac615eb579108465e28726514b13ce90e2f43bf45fca97c55bdfb32cb73d7b54 "$receipt/candidate.deb" | sha256sum -c -
 echo "Offline recovery scripts: $receipt"
+printf '%s\n' "$snap" > "$receipt/snapshot"
+cat /proc/sys/kernel/random/boot_id > "$receipt/install-boot"
+cat > "$receipt/$unit" <<EOF
+[Unit]
+Description=One-trial Broadcom STA remote access rollback
+After=local-fs.target
+RequiresMountsFor=$receipt /boot /var/lib/dpkg
+ConditionPathExists=$receipt/armed
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I $receipt/rdp-guard.py watch
+Restart=on-failure
+RestartSec=10
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
+EOF
+install -m644 "$receipt/$unit" "/etc/systemd/system/$unit"
+systemctl daemon-reload
+systemctl enable "$unit"
+systemctl is-enabled --quiet "$unit"
+touch "$receipt/armed"
+sync -f "$receipt"
 umask 022
+trap 'echo "Installation interrupted. Do not reboot. Check the package and guard receipt." >&2' ERR
 dpkg --install "$receipt/candidate.deb"
 for k in "${kernels[@]}"; do
     update-initramfs -u -k "$k"
@@ -43,4 +76,7 @@ for k in "${kernels[@]}"; do
     3cpio --extract --to-stdout "$image" -- "${entries[0]}" > "$embedded"
     [[ $(modinfo -F vermagic "$embedded") == "$k "* && $(modinfo -F srcversion "$embedded") == "$(modinfo -k "$k" -F srcversion wl)" ]] || fail "initramfs mismatch $k; do not reboot"
 done
-echo 'Package installed on disk. No module reload or reboot requested.'
+"$receipt/restore-driver.sh" --snapshot "$snap" --dry-run
+touch "$receipt/ready"
+sync -f "$receipt"
+echo 'Guard armed for next boot. Package installed on disk. No module reload or reboot requested.'
