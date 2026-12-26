@@ -59,7 +59,9 @@ second trial boot and the original installation boot were also checked.
 `systemd-analyze verify` accepted the unit. Live preflight found connected wls5,
 gateway replies and established xrdp. No real automatic recovery has been exercised.
 
-`python3 test-observation.py`: four synthetic journal tests passed. The CLI
+`python3 test-observation.py`: five synthetic journal tests passed. The CLI
+counts all association rejections including missing codes, distinguishes status
+16 from 160, and excludes events beyond the cutoff. It
 combines repeated disconnect notifications into a single recovery interval,
 reports unfinished intervals separately, rejects a missing kernel boot marker,
 limits a shortened trial to available records and separates the matched five

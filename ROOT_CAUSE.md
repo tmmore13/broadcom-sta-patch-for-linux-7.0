@@ -47,10 +47,20 @@ The proprietary component remains outside objtool coverage. No boot or CPU polic
 * Status 16 denotes authentication timeout. The Ubuntu glue itself maps
   `WLC_E_STATUS_NO_NETWORKS` to `WLAN_STATUS_AUTH_TIMEOUT`; a supplicant rejection
   alone cannot establish a bad password or an AP-issued status frame.
+* On the candidate boot, `wls5` had a status-1 rejection at 17.934 s followed by
+  connection at 19.476 s. The candidate uses `cfg80211_connect_timeout()` on
+  several failure paths. [Linux 7.0 nl80211](https://github.com/torvalds/linux/blob/v7.0/net/wireless/nl80211.c)
+  maps negative connect status to `WLAN_STATUS_UNSPECIFIED_FAILURE` (1) plus
+  a timeout attribute. We cannot infer which path caused this event. Comparing
+  status 16 alone can overstate improvement when failure reporting changes.
 * Local reason 3 indicates a locally generated departure, including user requests
   or NetworkManager cleanup. Reason 0 can be the driver discarding the device reason.
   Neither provides a count of uncommanded RF losses.
 * Signal monitoring requires optional CQM support missing from the driver's ops.
+  The candidate exposes a current RSSI sample through `get_station` but neither
+  `set_cqm_rssi_config` nor `set_cqm_rssi_range_config`. The unscoped warning
+  occurred at 19.476 s, the same instant as connection. Implementing a dummy
+  success callback would falsely advertise threshold notifications.
   `send_event_marker` failure concerns an nl80211 diagnostic marker. Its errno text
   does not establish a routing failure. Static addressing, DNS and profiles are unchanged.
 

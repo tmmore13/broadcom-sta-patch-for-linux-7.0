@@ -37,6 +37,7 @@ and current boots using journal monotonic timestamps. Dec 26 trial on -48:
 | First wls5 connection since kernel start | 19.97 s | 19.48 s |
 | Successful NetworkManager activations | 1 | 1 |
 | Disconnects / auth timeouts / status 16 | 0 / 0 / 0 | 0 / 0 / 0 |
+| All association rejections | 0 | 1 (status 1) |
 | Return-thunk warnings | 1 | 0 |
 | sme.c warnings | 0 | 0 |
 
@@ -80,8 +81,11 @@ in stability. Any unmatched gap at the cutoff is reported separately from the me
 
 At 486 seconds, the previous boot had four locally generated disconnect notifications
 in one 28.73-second gap, two authentication timeouts, one status-16 event, and one
-kernel warning. The candidate had zero of each and one unscoped signal monitoring
-warning. There is no candidate reconnection duration to report. NetworkManager
+kernel warning. The candidate had zero of those specific events, one status-1
+rejection and one unscoped signal monitoring warning. Both boots therefore had
+one association rejection in this window. The candidate connected at 19.476 s,
+1.542 s after the rejection. This was an initial join, so there is no candidate
+reconnection duration to report. NetworkManager
 marked wls5 unmanaged immediately before the previous interruption, with no
 equivalent transition in the candidate window. This difference in conditions
 precludes attributing the result to the driver.

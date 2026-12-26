@@ -2,6 +2,8 @@
 import argparse
 import json
 import os
+import re
+from collections import Counter
 from pathlib import Path
 import statistics
 import subprocess
@@ -61,10 +63,15 @@ def read_boot(boot):
             elif unit == "wpa_supplicant.service" and "wls5: " in message:
                 for pattern, name in [("CTRL-EVENT-CONNECTED ", "connected"),
                                       ("CTRL-EVENT-DISCONNECTED ", "disconnected"),
-                                      ("status_code=16", "status16"),
                                       ("CTRL-EVENT-SCAN-FAILED", "scan_failed")]:
                     if pattern in message:
                         events.append((elapsed, name))
+                if re.search(r'\bwls5: CTRL-EVENT-ASSOC-REJECT(?:\s|$)', message):
+                    status = re.search(r'\bstatus_code=(\d{1,5})(?=\s|$)', message)
+                    code = status.group(1) if status else "unknown"
+                    events.append((elapsed, "reject:" + code))
+                    if code == "16":
+                        events.append((elapsed, "status16"))
                 if "CTRL-EVENT-DISCONNECTED " in message and "locally_generated=1" in message:
                     events.append((elapsed, "local"))
                 if "Authentication " in message and "timed out" in message:
@@ -84,6 +91,7 @@ def read_boot(boot):
 
 
 def report(label, events, seconds):
+    rejects = Counter(name[7:] for t, name in events if t <= seconds and name.startswith("reject:"))
     times = {name: [] for name in ("connected", "disconnected", "local", "auth_timeout",
                                     "status16", "scan_failed", "activated", "failed", "thunk", "sme",
                                     "kernel_warnings", "signal_warn_all_ifaces", "unmanaged",
@@ -100,6 +108,7 @@ def report(label, events, seconds):
             intervals.append(t - lost)
             lost = None
     print(label, f"first {seconds}s", *(f"{k}={len(v)}" for k, v in times.items()))
+    print(f"  association rejections={sum(rejects.values())}, by status={dict(rejects)}")
     outcomes = len(times["activated"]) + len(times["failed"])
     if outcomes:
         print(f"  successful NetworkManager activations={len(times['activated'])}/{outcomes} recorded outcomes")

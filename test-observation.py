@@ -50,6 +50,16 @@ class Observation(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Missing journal boot start", result.stderr)
 
+    def test_all_rejections(self):
+        result = self.run_case([(1, "ASSOC-REJECT status_code=1"),
+                                (2, "ASSOC-REJECT status_code=16"),
+                                (3, "ASSOC-REJECT status_code=160"),
+                                (4, "ASSOC-REJECT"), (5, "CONNECTED"),
+                                (130, "ASSOC-REJECT status_code=16")])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("status16=1 ", result.stdout)
+        self.assertIn("association rejections=4, by status={'1': 1, '16': 1, '160': 1, 'unknown': 1}", result.stdout)
+
     def test_five_hour_limit(self):
         result = self.run_case([(5, "CONNECTED"), (18001, "DISCONNECTED"),
                                 (86400, "CONNECTED")], 86400)
