@@ -1,0 +1,276 @@
+--- a/amd64/src/wl/sys/wl_cfg80211_hybrid.c
++++ b/amd64/src/wl/sys/wl_cfg80211_hybrid.c
+@@ -251,7 +251,7 @@
+ 
+ static s32 wl_inform_bss(struct wl_cfg80211_priv *wl, struct wl_scan_results *bss_list);
+ static s32 wl_inform_single_bss(struct wl_cfg80211_priv *wl, struct wl_bss_info *bi);
+-static s32 wl_update_bss_info(struct wl_cfg80211_priv *wl);
++static struct cfg80211_bss *wl_join_bss(struct wl_cfg80211_priv *wl);
+ 
+ static void key_endian_to_device(struct wl_wsec_key *key);
+ static void key_endian_to_host(struct wl_wsec_key *key);
+@@ -2234,7 +2234,6 @@
+ 		if (event == WLC_E_LINK && (flags & WLC_EVENT_MSG_LINK)) {
+ 			wl_link_up(wl);
+ 			wl_bss_connect_done(wl, ndev, e, data, true);
+-			wl->profile->active = true;
+ 		}
+ 		else if ((event == WLC_E_LINK && ~(flags & WLC_EVENT_MSG_LINK)) ||
+ 			event == WLC_E_DEAUTH_IND || event == WLC_E_DISASSOC_IND) {
+@@ -2265,7 +2264,7 @@
+ 			wl_link_up(wl);
+ 			wl_get_assoc_ies(wl);
+ 			memcpy(&wl->bssid, &e->addr, ETHER_ADDR_LEN);
+-			wl_update_bss_info(wl);
++			/* IBSS uses cfg80211_ibss_joined below. */
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 15, 0)
+ 			wiphy = wl_to_wiphy(wl);
+ 			err = wl_dev_intvar_get(ndev, "chanspec", &chanspec);
+@@ -2312,7 +2311,6 @@
+ 
+ 	if (status == WLC_E_STATUS_SUCCESS) {
+ 		err = wl_bss_roaming_done(wl, ndev, e, data);
+-		wl->profile->active = true;
+ 	}
+ 
+ 	return err;
+@@ -2437,94 +2435,44 @@
+ 	}
+ }
+ 
+-static s32 wl_update_bss_info(struct wl_cfg80211_priv *wl)
+-{
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 9, 0)
+-	struct wiphy *wiphy = wl_to_wiphy(wl);
+-#endif
++/* Return a referenced BSS. The caller transfers it to cfg80211. */
++static struct cfg80211_bss *wl_join_bss(struct wl_cfg80211_priv *wl)
++{
++	struct wlc_ssid *ssid = &wl->profile->ssid;
+ 	struct cfg80211_bss *bss;
+ 	struct wl_bss_info *bi;
+-	struct wlc_ssid *ssid;
+-	struct bcm_tlv *tim;
+-	s32 dtim_period;
+-	size_t ie_len;
+-	u8 *ie;
+-	s32 err = 0;
+-
+-	ssid = &wl->profile->ssid;
+-	bss = cfg80211_get_bss(wl_to_wiphy(wl), NULL, (s8 *)&wl->bssid,
+-			       ssid->SSID, ssid->SSID_len,
+-#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 1, 0)
+-			       WLAN_CAPABILITY_ESS, WLAN_CAPABILITY_ESS
+-#else
+-			       IEEE80211_BSS_TYPE_ESS, IEEE80211_PRIVACY_ANY
+-#endif
+-			       );
+-
+-	rtnl_lock();
+-	if (!bss) {
+-		WL_DBG(("Could not find the AP\n"));
+-		*(u32 *) wl->extra_buf = htod32(WL_EXTRA_BUF_MAX);
+-		err = wl_dev_ioctl(wl_to_ndev(wl), WLC_GET_BSS_INFO, wl->extra_buf,
+-		                   WL_EXTRA_BUF_MAX);
+-		if (err) {
+-			WL_ERR(("Could not get bss info %d\n", err));
+-			goto update_bss_info_out;
+-		}
+-		bi = (struct wl_bss_info *)(wl->extra_buf + 4);
+-		if (memcmp(&bi->BSSID, &wl->bssid, ETHER_ADDR_LEN)) {
+-			err = -EIO;
+-			goto update_bss_info_out;
+-		}
+-		err = wl_inform_single_bss(wl, bi);
+-		if (err)
+-			goto update_bss_info_out;
+-
+-		bss = cfg80211_get_bss(wl_to_wiphy(wl), NULL, (s8 *)&wl->bssid,
+-		      ssid->SSID, ssid->SSID_len, WLAN_CAPABILITY_ESS, WLAN_CAPABILITY_ESS);
+-
+-		ie = ((u8 *)bi) + bi->ie_offset;
+-		ie_len = bi->ie_length;
+-	} else {
+-		WL_DBG(("Found the AP in the list - BSSID %pM\n", bss->bssid));
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 8, 0)
+-		ie = (u8 *)(bss->ies->data);
+-		ie_len = bss->ies->len;
+-#else
+-		ie = bss->information_elements;
+-		ie_len = bss->len_information_elements;
+-#endif
+-		wl->conf->channel = *bss->channel;
+-	}
+-
+-	if (bss) {
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 9, 0)
+-		cfg80211_put_bss(wiphy, bss);
+-#else
+-		cfg80211_put_bss(bss);
+-#endif
+-	} else {
+-		WL_DBG(("Could not update BSS\n"));
+-		err = -EINVAL;
+-		goto update_bss_info_out;
+-	}
+-
+-	tim = bcm_parse_tlvs(ie, ie_len, WLAN_EID_TIM);
+-	if (tim) {
+-		dtim_period = tim->data[1];
+-	} else {
+-
+-		err = wl_dev_ioctl(wl_to_ndev(wl), WLC_GET_DTIMPRD,
+-			&dtim_period, sizeof(dtim_period));
+-		if (err) {
+-			WL_ERR(("WLC_GET_DTIMPRD error (%d)\n", err));
+-			goto update_bss_info_out;
+-		}
+-	}
+-
+-update_bss_info_out:
+-	rtnl_unlock();
+-	return err;
++	int attempt;
++
++	for (attempt = 0; attempt < 2; attempt++) {
++		bss = cfg80211_get_bss(wl_to_wiphy(wl), NULL, (u8 *)&wl->bssid,
++			ssid->SSID, ssid->SSID_len, IEEE80211_BSS_TYPE_ESS,
++			IEEE80211_PRIVACY_ANY);
++		if (bss) {
++			wl->conf->channel = *bss->channel;
++			return bss;
++		}
++		if (attempt)
++			break;
++
++		/* Refresh an expired scan entry once from the associated AP. */
++		rtnl_lock();
++		*(u32 *)wl->extra_buf = htod32(WL_EXTRA_BUF_MAX);
++		bi = (struct wl_bss_info *)(wl->extra_buf + sizeof(u32));
++		if (wl_dev_ioctl(wl_to_ndev(wl), WLC_GET_BSS_INFO,
++				 wl->extra_buf, WL_EXTRA_BUF_MAX) ||
++		    memcmp(&bi->BSSID, &wl->bssid, ETHER_ADDR_LEN) ||
++		    dtoh32(bi->length) > WL_EXTRA_BUF_MAX - sizeof(u32) ||
++		    dtoh32(bi->length) < sizeof(*bi) ||
++		    bi->SSID_len > sizeof(bi->SSID) ||
++		    dtoh16(bi->ie_offset) > dtoh32(bi->length) ||
++		    dtoh32(bi->ie_length) > dtoh32(bi->length) - dtoh16(bi->ie_offset) ||
++		    wl_inform_single_bss(wl, bi)) {
++			rtnl_unlock();
++			break;
++		}
++		rtnl_unlock();
++	}
++	return NULL;
+ }
+ 
+ static s32
+@@ -2532,44 +2480,28 @@
+                     const wl_event_msg_t *e, void *data)
+ {
+ 	struct wl_cfg80211_connect_info *conn_info = wl_to_conn(wl);
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 12, 0)
+-	struct cfg80211_roam_info roam_info = {
+-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 0, 0)
+-		.bssid = wl->profile->bssid,
+-#else
+-		.links[0].bssid = wl->profile->bssid,
+-#endif
+-		.req_ie = conn_info->req_ie,
+-		.req_ie_len = conn_info->req_ie_len,
+-		.resp_ie = conn_info->resp_ie,
+-		.resp_ie_len = conn_info->resp_ie_len,
+-	};
+-#endif
+-	s32 err = 0;
+-
++	struct cfg80211_roam_info info = {};
++	s32 err;
++
++	if (test_bit(WL_STATUS_CONNECTING, &wl->status))
++		return wl_bss_connect_done(wl, ndev, e, data, true);
++	if (!test_bit(WL_STATUS_CONNECTED, &wl->status))
++		return 0;
+ 	err = wl_get_assoc_ies(wl);
+ 	if (err)
+ 		return err;
+-
+ 	memcpy(wl->profile->bssid, &e->addr, ETHER_ADDR_LEN);
+ 	memcpy(&wl->bssid, &e->addr, ETHER_ADDR_LEN);
+-
+-	err = wl_update_bss_info(wl);
+-	if (err)
+-		return err;
+-
+-	cfg80211_roamed(ndev,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 12, 0)
+-			&roam_info,
+-#else
+-#if LINUX_VERSION_CODE > KERNEL_VERSION(2, 6, 39)
+-			&wl->conf->channel,	 
+-#endif
+-			(u8 *)&wl->bssid,
+-			conn_info->req_ie, conn_info->req_ie_len,
+-			conn_info->resp_ie, conn_info->resp_ie_len,
+-#endif
+-			GFP_KERNEL);
++	info.links[0].bss = wl_join_bss(wl);
++	if (!info.links[0].bss)
++		return -ENOENT;
++	info.links[0].bssid = wl->profile->bssid;
++	info.links[0].channel = info.links[0].bss->channel;
++	info.req_ie = conn_info->req_ie;
++	info.req_ie_len = conn_info->req_ie_len;
++	info.resp_ie = conn_info->resp_ie;
++	info.resp_ie_len = conn_info->resp_ie_len;
++	cfg80211_roamed(ndev, &info, GFP_KERNEL);
+ 	WL_DBG(("Report roaming result\n"));
+ 
+ 	set_bit(WL_STATUS_CONNECTED, &wl->status);
+@@ -2598,20 +2530,35 @@
+ 	}
+ 
+ 	if (test_and_clear_bit(WL_STATUS_CONNECTING, &wl->status)) {
++		struct cfg80211_bss *bss = NULL;
++
+ 		if (completed) {
+-			wl_get_assoc_ies(wl);
+ 			memcpy(&wl->bssid, &e->addr, ETHER_ADDR_LEN);
+ 			memcpy(wl->profile->bssid, &e->addr, ETHER_ADDR_LEN);
+-			wl_update_bss_info(wl);
+-			set_bit(WL_STATUS_CONNECTED, &wl->status);
+-		}
+-
+-		WL_DBG(("Reporting BSS network join result \"%s\"\n",
+-			wl->profile->ssid.SSID));
+-		cfg80211_connect_result(ndev, (u8 *)&wl->bssid,	conn_info->req_ie,
+-		    conn_info->req_ie_len, conn_info->resp_ie, conn_info->resp_ie_len,
+-		    completed ? WLAN_STATUS_SUCCESS : WLAN_STATUS_AUTH_TIMEOUT,	GFP_KERNEL);
+-		WL_DBG(("Connection %s\n", completed ? "Succeeded" : "FAILed"));
++			if (!wl_get_assoc_ies(wl))
++				bss = wl_join_bss(wl);
++		}
++		if (!bss) {
++			if (completed) {
++				scb_val_t leave = {};
++
++				memcpy(&leave.ea, &wl->bssid, ETHER_ADDR_LEN);
++				leave.val = htod32(WLAN_REASON_DEAUTH_LEAVING);
++				err = wl_dev_ioctl(ndev, WLC_DISASSOC, &leave, sizeof(leave));
++				if (err)
++					netdev_warn(ndev, "failed to leave incomplete join: %d\n", err);
++			}
++			wl_link_down(wl);
++			wl_init_prof(wl->profile);
++			cfg80211_connect_timeout(ndev, NULL, NULL, 0, GFP_KERNEL,
++					 NL80211_TIMEOUT_UNSPECIFIED);
++			return err;
++		}
++		wl->profile->active = true;
++		set_bit(WL_STATUS_CONNECTED, &wl->status);
++		cfg80211_connect_bss(ndev, bss->bssid, bss, conn_info->req_ie,
++			conn_info->req_ie_len, conn_info->resp_ie, conn_info->resp_ie_len,
++			WLAN_STATUS_SUCCESS, GFP_KERNEL, NL80211_TIMEOUT_UNSPECIFIED);
+ 	}
+ 
+ 	return err;
