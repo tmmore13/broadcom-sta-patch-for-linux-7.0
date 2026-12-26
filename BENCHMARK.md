@@ -27,6 +27,24 @@ and sme.c:845 warnings. Running srcversion `17EE991266391486EE9A1FD` matches
 an isolated stock Ubuntu plus MSI build. The -48 file on disk is different:
 `1FD04EB43C22478AEA12D29`. Do not attribute this boot to the local source edits.
 
+## First controlled observation after installation
+
+`python3 compare-boots.py` reads the first 120 seconds of each of the previous
+and current boots using journal monotonic timestamps. Dec 26 trial on -48:
+
+| Metric | Previous -48 | Candidate -48 |
+|---|---:|---:|
+| First wls5 connection since kernel start | 19.97 s | 19.48 s |
+| Successful NetworkManager activations | 1 | 1 |
+| Disconnects / auth timeouts / status 16 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Return-thunk warnings | 1 | 0 |
+| sme.c warnings | 0 | 0 |
+
+Boot timing includes userspace startup. One sample per build cannot establish a
+speed difference. Both windows predate the historical sme.c warning at about
+31 minutes. The comparison script follows boot indices; verify those indices
+before interpreting a later run. A passive 24-hour journal review is scheduled.
+
 ## Optional live check
 
 Only with authorization, run `./benchmark-driver.sh --active PRIVATE_IPV4`

@@ -41,9 +41,16 @@ image updates and successful rollback preflight at 02:09:10 on Dec 26. Independe
 checks showed package `6.30.223.271-29ubuntu1+z840.1`, both DKMS instances installed,
 both on-disk srcversions `84AE1E32380296728D0351A`, and the guard loaded, enabled
 and inactive until next boot. Live wl was still `17EE991266391486EE9A1FD`.
-Actual downgrade, trial module loading, authentication, suspend, band and
-power tests, throughput, latency and extended soak: **not run**. No speed or
-disconnect-rate improvement has been measured.
+After the owner rebooted, `7.0.0-48-generic` loaded `84AE1E32380296728D0351A`.
+NetworkManager activated the manual IPv4 profile, the gateway responded and xrdp
+had an established session. The guard removed its startup link and exited successfully.
+The experimental package remained installed. No rollback is pending.
+No kernel warning or fatal markers were found in the initial post-boot journal.
+The optional supplicant signal monitoring warning occurred once.
+
+No actual downgrade, -44 boot, repeated authentication trials, suspend, band or
+power tests, throughput benchmarks or long-duration results yet. No speed or
+disconnect-rate improvement has been established.
 
 `python3 -B test-guard.py`: seven simulated scenarios passed with mocked clock,
 network, systemd, restore and reboot calls. No Wi-Fi triggered recovery at 240 s;

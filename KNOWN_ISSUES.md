@@ -1,7 +1,8 @@
 # Remaining risks
 
 * The owner reported successful full backup and boot-module identity verification.
-  Guarded installation succeeded. The trial awaits a separately authorized reboot.
+  The -48 trial connected and the one-time guard is now disabled. Future
+  disconnects will not trigger automatic rollback.
   Package maintainer scripts can replace
   the on-disk modules and regenerate boot artifacts. A test signature is not a trusted MOK.
 * Only Ubuntu amd64 7.0.0-44/-48 generic were built. Newer DKMS matches need testing.

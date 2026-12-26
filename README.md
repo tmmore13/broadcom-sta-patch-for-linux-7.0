@@ -1,6 +1,6 @@
 # BCM4360 / Ubuntu 26.04 Z840 test build
 
-**Experimental, offline-tested only.** `out/broadcom-sta-dkms_6.30.223.271-29ubuntu1+z840.1_amd64.deb`
+**Experimental, boot-tested on 7.0.0-48-generic.** `out/broadcom-sta-dkms_6.30.223.271-29ubuntu1+z840.1_amd64.deb`
 is a local upgrade of Ubuntu's package. Direct dpkg/apt installation bypasses the project
 backup gate. Do not install it before a full verified backup and separate owner approval.
 No automatic loading, connection changes or kernel replacements are part of the build.
