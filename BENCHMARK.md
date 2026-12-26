@@ -45,6 +45,34 @@ speed difference. Both windows predate the historical sme.c warning at about
 31 minutes. The comparison script follows boot indices; verify those indices
 before interpreting a later run. A passive 24-hour journal review is scheduled.
 
+## Five-hour baseline for the scheduled review
+
+`python3 compare-boots.py --seconds 86400 --baseline` limits the paired window
+to 18,000 seconds, excluding the previous boot's final partial hour and shutdown.
+The previous boot logged 4 connections, 10 disconnect messages (8 local),
+4 authentication timeouts, 8 status-16 reports, 4 successful activations,
+1 failed activation, 1 return-thunk warning and 1 sme.c warning in that window.
+Two unscoped signal monitoring warnings were logged by the supplicant.
+
+Counting from the first disconnect after a connection until the next connection
+collapses repeated retries into three gaps. These measure supplicant association,
+not IP reachability or the duration of RDP interruption.
+
+| Start after boot | Gap | Nearby NetworkManager transition |
+|---|---:|---|
+| 446.70 s | 28.73 s | unmanaged at 446.62 s |
+| 632.02 s | 4.52 s | user-requested at 631.97 s |
+| 1794.16 s | 140.04 s | supplicant-timeout at 1809.00 s |
+
+Mean 57.77 s, median 28.73 s. Only the third gap coincided with a supplicant
+timeout. The sme.c warning came at 1889.54 s during that gap. Event timings
+establish correlation only. Do not classify all ten messages as spontaneous drops.
+
+At 281 seconds, both boots had one connection and no disconnects or timeouts.
+The candidate had no kernel warnings and one unscoped signal monitoring warning.
+The old boot's first gap occurred later; this is insufficient evidence of a change
+in stability. Any unmatched gap at the cutoff is reported separately from the mean.
+
 ## Optional live check
 
 Only with authorization, run `./benchmark-driver.sh --active PRIVATE_IPV4`

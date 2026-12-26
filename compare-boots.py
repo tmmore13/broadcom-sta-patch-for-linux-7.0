@@ -8,6 +8,7 @@ import time
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--seconds", type=int, default=120)
+parser.add_argument("--baseline", action="store_true", help="also report the first five hours of the previous boot")
 args = parser.parse_args()
 if args.seconds < 1 or args.seconds > 86400:
     parser.error("select a window of 1 to 86400 seconds")
@@ -19,6 +20,7 @@ def read_boot(boot):
     cmd = ["journalctl", "-b", str(boot), "--no-pager", "-o", "json",
            "--output-fields=MESSAGE,_TRANSPORT,_SYSTEMD_UNIT"]
     events = []
+    elapsed = 0
     with subprocess.Popen(cmd, stdout=subprocess.PIPE) as proc:
         for raw in proc.stdout:
             record = json.loads(raw)
@@ -34,6 +36,10 @@ def read_boot(boot):
                     events.append((elapsed, "thunk"))
                 if "WARNING: net/wireless/sme.c:" in message:
                     events.append((elapsed, "sme"))
+                if "WARNING:" in message:
+                    events.append((elapsed, "kernel_warnings"))
+            elif unit == "wpa_supplicant.service" and "Failed to enable signal strength" in message:
+                events.append((elapsed, "signal_warn_all_ifaces"))
             elif unit == "wpa_supplicant.service" and "wls5: " in message:
                 for pattern, name in [("CTRL-EVENT-CONNECTED ", "connected"),
                                       ("CTRL-EVENT-DISCONNECTED ", "disconnected"),
@@ -50,14 +56,20 @@ def read_boot(boot):
                     events.append((elapsed, "activated"))
                 if "Activation: failed" in message:
                     events.append((elapsed, "failed"))
+                if "state change: activated -> " in message:
+                    for reason in ("user-requested", "unmanaged", "supplicant-timeout"):
+                        if f"'{reason}'" in message:
+                            events.append((elapsed, reason))
     if proc.returncode or not any(name == "kernel" for _, name in events):
         raise SystemExit("Missing journal boot start; cannot establish an observation window.")
-    return events, int(elapsed)
+    return sorted(events), int(elapsed)
 
 
 def report(label, events, seconds):
     times = {name: [] for name in ("connected", "disconnected", "local", "auth_timeout",
-                                   "status16", "scan_failed", "activated", "failed", "thunk", "sme")}
+                                    "status16", "scan_failed", "activated", "failed", "thunk", "sme",
+                                    "kernel_warnings", "signal_warn_all_ifaces", "unmanaged",
+                                    "user-requested", "supplicant-timeout")}
     lost = None
     intervals = []
     for t, name in events:
@@ -73,13 +85,22 @@ def report(label, events, seconds):
     if times["connected"]:
         print(f"  first connection {times['connected'][0]:.2f}s after kernel start")
     if intervals:
-        print(f"  completed disconnect gaps={len(intervals)}, mean={statistics.mean(intervals):.2f}s")
+        print(f"  completed disconnect gaps={len(intervals)}, mean={statistics.mean(intervals):.2f}s,"
+              f" median={statistics.median(intervals):.2f}s, maximum={max(intervals):.2f}s")
+    else:
+        print("  no completed disconnect gaps; reconnection time unavailable")
+    if lost is not None:
+        print(f"  unmatched disconnect at cutoff: at least {seconds-lost:.2f}s")
+    if not times["connected"]:
+        print("  no connection record; verify journal coverage")
 
 
 previous, previous_end = read_boot(-1)
 current, _ = read_boot(0)
 end = min(args.seconds, int(time.clock_gettime(time.CLOCK_MONOTONIC)))
-common = min(end, previous_end)
+common = min(end, previous_end, 18000)  # exclude old boot's shutdown and final partial hour
+if args.baseline and previous_end >= 18000 and common < 18000:
+    report("previous boot (reference only)", previous, 18000)
 report("previous boot", previous, common)
 report("current boot", current, common)
 if end > common:
