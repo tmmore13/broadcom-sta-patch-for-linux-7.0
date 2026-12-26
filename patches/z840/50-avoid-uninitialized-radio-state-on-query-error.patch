@@ -1,0 +1,25 @@
+--- a/amd64/src/wl/sys/wl_linux.c
++++ b/amd64/src/wl/sys/wl_linux.c
+@@ -720,8 +720,9 @@
+ #endif
+ 
+ #if defined(WL_CONFIG_RFKILL)
+-	if (wl_init_rfkill(wl) < 0)
++	if (wl_init_rfkill(wl) < 0) {
+ 		WL_ERROR(("%s: init_rfkill_failure\n", __FUNCTION__));
++	}
+ #endif
+ 
+ 	if (wlc_iovar_setint(wl->wlc, "leddc", 0xa0000)) {
+@@ -2208,8 +2209,10 @@
+ #if defined(WL_CONFIG_RFKILL)
+ 	case WLC_E_RADIO: {
+ 		mbool i;
+-		if (wlc_get(wl->wlc, WLC_GET_RADIO, &i) < 0)
++		if (wlc_get(wl->wlc, WLC_GET_RADIO, &i) < 0) {
+ 			WL_ERROR(("%s: WLC_GET_RADIO failed\n", __FUNCTION__));
++			break;
++		}
+ 		if (wl->last_phyind == (mbool)(i & WL_RADIO_HW_DISABLE))
+ 			break;
+ 
