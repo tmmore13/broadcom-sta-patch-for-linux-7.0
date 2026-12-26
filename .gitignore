@@ -2,3 +2,10 @@ build/
 out/
 *.deb
 research/**/dl/
+research/analysis-iovars/
+research/community/
+research/debian-series/src/
+research/debian-series/work/
+research/debian-series/reference/
+research/debian-series/new-patches/
+patches-imported/

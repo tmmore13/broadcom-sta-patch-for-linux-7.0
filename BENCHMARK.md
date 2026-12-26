@@ -1,0 +1,35 @@
+# wls5 baseline
+
+Run `./test-driver.sh` offline to check the saved journals. `./benchmark-driver.sh`
+prints just the counters. Both use `./collect-diagnostics.sh`, which defaults to
+`~/broadcom-driver-backup/20261226T041905Z/logs`. Pass another saved log
+directory to the collector to compare captures in the same format.
+
+Only NetworkManager `device (wls5):` messages and supplicant `wls5: CTRL-EVENT-`
+messages are counted. A missing source or no matching records fails the check.
+These are message counts across the capture, including retries and intentional
+disconnects. Reason and local-generation counts overlap. Do not add counts
+across services or infer driver faults from them. Compare equal observation
+windows under similar workloads; the snapshot alone gives no uptime denominator.
+
+Snapshot `20261226T041905Z`: 60 successful and 52 failed activations;
+41 transitions from activated to failed. The supplicant logged 78 connections,
+306 disconnects (232 marked locally generated), 35 association rejections,
+46 failed scans and 88 temporary network disable events. There were 133 authentication
+timeout messages and 35 status-16 reports. These counts may describe overlapping
+attempts. The historical trace spans different builds. Candidate hardware measurements
+are unavailable; see TEST_RESULTS.md for the isolated comparison.
+
+## Optional live check
+
+Only with authorization, run `./benchmark-driver.sh --active PRIVATE_IPV4`
+or `./test-driver.sh --active PRIVATE_IPV4`, replacing the placeholder with a
+directly connected RFC1918 peer that accepts ICMP. Requires Python 3, iproute2
+and iputils ping. Sends up to ten numeric IPv4 pings through wls5 over at most
+15 seconds. Reports sent, received and mean round-trip time when available.
+The target is visible in process arguments. No scans, reconnects or driver
+changes are performed.
+
+Use the same peer, location, access point and workload for repeated trials.
+Compare received/sent and mean latency separately. A blocked ICMP reply can
+look like loss. This test measures reachability and latency, not throughput.

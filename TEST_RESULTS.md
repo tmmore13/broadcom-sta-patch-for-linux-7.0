@@ -1,0 +1,35 @@
+# Offline validation — 2026-12-26
+
+| Check | 7.0.0-44-generic | 7.0.0-48-generic |
+|---|---|---|
+| Stock Ubuntu / Debian additions | built / built | built / built |
+| Candidate standard / local MSI | built / built | built / built |
+| Imported symbols absent from Module.symvers | 0 | 0 |
+| Stock and Debian thunk sites covered | 0/228 each | 0/228 each |
+| Candidate thunk sites covered, both modes | 227/227 | 227/227 |
+| Temporary DKMS build with existing override | pass | pass |
+| Offline original source ID matches saved module | A685D17028852A71B9D05FA | 1FD04EB43C22478AEA12D29 |
+
+`test-recovery.sh` rebuilt -44 from the official deb and -48 from the saved local
+tree plus MSI. The original modules also pass SHA-256 and vermagic checks.
+The candidate MSI srcversion is `84AE1E32380296728D0351A` on both ABIs.
+Source identifiers are not binary hashes. Logs include a pahole mismatch;
+the two RF-kill compiler warnings disappeared without adding warning suppressions.
+`apt-get -s --no-download install ./out/*.deb` proposed one upgrade and zero removals.
+
+`python3 test-events.py` compiles actual source branches from both packages with
+stubbed kernel/firmware calls and UBSan. Single synthetic sequences produced:
+
+| Observation | Stock Ubuntu | Candidate |
+|---|---:|---:|
+| Success despite absent AP entry | 1 | 0 |
+| Profile cleared on link-down during join | 1 | 0 |
+| Failure completions for two duplicate terminal failure messages | 0 | 1 |
+
+The harness also asserts single success after duplicate link-up and a single candidate
+disconnect after deauth plus link-down. It does not simulate locking, real firmware,
+wireless authentication or time-dependent outcomes.
+
+Full backup, actual downgrade, module loading, authentication, suspend, band and
+power tests, throughput, latency and extended soak: **not run**. No speed or
+disconnect-rate improvement has been measured.
