@@ -1,0 +1,141 @@
+diff -ruN upstream/src/wl/sys/wl_cfg80211_hybrid.c reference-installed-tree/src/wl/sys/wl_cfg80211_hybrid.c
+--- upstream/src/wl/sys/wl_cfg80211_hybrid.c	2026-12-25 22:40:21.000000000 -0600
++++ reference-installed-tree/src/wl/sys/wl_cfg80211_hybrid.c	2026-12-23 14:26:40.325096559 -0600
+@@ -1070,12 +1070,19 @@
+ 	join_params.ssid.SSID_len = min(sizeof(join_params.ssid.SSID), sme->ssid_len);
+ 	memcpy(&join_params.ssid.SSID, sme->ssid, join_params.ssid.SSID_len);
+ 	join_params.ssid.SSID_len = htod32(join_params.ssid.SSID_len);
+-	memcpy(&join_params.params.bssid, &ether_bcast, ETHER_ADDR_LEN);
++	if (sme->bssid)
++		memcpy(&join_params.params.bssid, sme->bssid, ETHER_ADDR_LEN);
++	else
++		memcpy(&join_params.params.bssid, &ether_bcast, ETHER_ADDR_LEN);
+ 
+ 	memcpy(wl->profile->ssid.SSID, &join_params.ssid.SSID, join_params.ssid.SSID_len);
+ 	wl->profile->ssid.SSID_len = join_params.ssid.SSID_len;
+ 
+-	wl_ch_to_chanspec(sme->channel, &join_params, &join_params_size);
++	if (sme->channel) {
++		wl_ch_to_chanspec(sme->channel, &join_params, &join_params_size);
++	} else if (sme->bssid) {
++		join_params_size += WL_ASSOC_PARAMS_FIXED_SIZE;
++	}
+ 	WL_DBG(("join_param_size %u\n", (unsigned int)join_params_size));
+ 
+ 	if (join_params.ssid.SSID_len < IEEE80211_MAX_SSID_LEN) {
+@@ -2156,12 +2163,16 @@
+ 		}
+ 		else if ((event == WLC_E_LINK && ~(flags & WLC_EVENT_MSG_LINK)) ||
+ 			event == WLC_E_DEAUTH_IND || event == WLC_E_DISASSOC_IND) {
++			if (test_and_clear_bit(WL_STATUS_CONNECTING, &wl->status)) {
++				cfg80211_connect_result(ndev, (u8 *)&wl->bssid, NULL, 0, NULL, 0,
++				    WLAN_STATUS_UNSPECIFIED_FAILURE, GFP_KERNEL);
++			} else if (test_and_clear_bit(WL_STATUS_CONNECTED, &wl->status)) {
+ #if LINUX_VERSION_CODE < KERNEL_VERSION(4,2,0)
+-			cfg80211_disconnected(ndev, 0, NULL, 0, GFP_KERNEL);
++				cfg80211_disconnected(ndev, 0, NULL, 0, GFP_KERNEL);
+ #else
+-			cfg80211_disconnected(ndev, 0, NULL, 0, false, GFP_KERNEL);
++				cfg80211_disconnected(ndev, 0, NULL, 0, false, GFP_KERNEL);
+ #endif
+-			clear_bit(WL_STATUS_CONNECTED, &wl->status);
++			}
+ 			wl_link_down(wl);
+ 			wl_init_prof(wl->profile);
+ 		}
+@@ -2450,21 +2461,15 @@
+                     const wl_event_msg_t *e, void *data)
+ {
+ 	struct wl_cfg80211_connect_info *conn_info = wl_to_conn(wl);
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 12, 0)
+-	struct cfg80211_roam_info roam_info = {
+-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 0, 0)
+-		.bssid = wl->profile->bssid,
+-#else
+-		.links[0].bssid = wl->profile->bssid,
+-#endif
+-		.req_ie = conn_info->req_ie,
+-		.req_ie_len = conn_info->req_ie_len,
+-		.resp_ie = conn_info->resp_ie,
+-		.resp_ie_len = conn_info->resp_ie_len,
+-	};
+-#endif
+ 	s32 err = 0;
+ 
++	if (test_bit(WL_STATUS_CONNECTING, &wl->status)) {
++		return wl_bss_connect_done(wl, ndev, e, data, true);
++	}
++	if (!test_bit(WL_STATUS_CONNECTED, &wl->status)) {
++		return 0;
++	}
++
+ 	err = wl_get_assoc_ies(wl);
+ 	if (err)
+ 		return err;
+@@ -2476,18 +2481,35 @@
+ 	if (err)
+ 		return err;
+ 
+-	cfg80211_roamed(ndev,
++	{
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 12, 0)
+-			&roam_info,
++		struct cfg80211_roam_info roam_info = {
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 0, 0)
++			.bssid = wl->profile->bssid,
++			.channel = &wl->conf->channel,
++#else
++			.links[0].bssid = wl->profile->bssid,
++			.links[0].channel = &wl->conf->channel,
++#endif
++			.req_ie = conn_info->req_ie,
++			.req_ie_len = conn_info->req_ie_len,
++			.resp_ie = conn_info->resp_ie,
++			.resp_ie_len = conn_info->resp_ie_len,
++		};
++#endif
++		cfg80211_roamed(ndev,
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 12, 0)
++				&roam_info,
+ #else
+ #if LINUX_VERSION_CODE > KERNEL_VERSION(2, 6, 39)
+-			&wl->conf->channel,	 
++				&wl->conf->channel,	 
+ #endif
+-			(u8 *)&wl->bssid,
+-			conn_info->req_ie, conn_info->req_ie_len,
+-			conn_info->resp_ie, conn_info->resp_ie_len,
++				(u8 *)&wl->bssid,
++				conn_info->req_ie, conn_info->req_ie_len,
++				conn_info->resp_ie, conn_info->resp_ie_len,
+ #endif
+-			GFP_KERNEL);
++				GFP_KERNEL);
++	}
+ 	WL_DBG(("Report roaming result\n"));
+ 
+ 	set_bit(WL_STATUS_CONNECTED, &wl->status);
+@@ -3034,6 +3056,10 @@
+ 		return err;
+ 	} 
+ 
++	wl_dev_intvar_set(ndev, "roam_off", 1);
++	wl_dev_intvar_set(ndev, "bcn_timeout", 20);
++	wl_dev_intvar_set(ndev, "mpc", 0);
++
+ 	wl_update_wowl(ndev);
+ 	return 0;
+ }
+diff -ruN upstream/src/wl/sys/wl_linux.c reference-installed-tree/src/wl/sys/wl_linux.c
+--- upstream/src/wl/sys/wl_linux.c	2026-12-25 22:40:21.000000000 -0600
++++ reference-installed-tree/src/wl/sys/wl_linux.c	2026-12-23 14:26:40.322798228 -0600
+@@ -631,6 +631,9 @@
+ 		}
+ 	}
+ 
++	wlc_iovar_setint(wl->wlc, "mpc", 0);
++	wlc_iovar_setint(wl->wlc, "roam_off", 1);
++	wlc_iovar_setint(wl->wlc, "bcn_timeout", 20);
+ 	wlc_iovar_setint(wl->wlc, "scan_passive_time", 170);
+ 
+ 	/* NOTICE: The driver's `qtxpower` option takes values from 0 to
