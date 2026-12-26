@@ -42,8 +42,11 @@ and current boots using journal monotonic timestamps. Dec 26 trial on -48:
 
 Boot timing includes userspace startup. One sample per build cannot establish a
 speed difference. Both windows predate the historical sme.c warning at about
-31 minutes. The comparison script follows boot indices; verify those indices
-before interpreting a later run. A passive 24-hour journal review is scheduled.
+31 minutes. `compare-boots.py --pin` recorded this specific boot pair once in
+`build/trial-boots.json` (private, ignored by Git). Subsequent reports use those
+boots even after a restart. If the trial ends, the report stops at the last
+available boot record. Missing retained logs can invalidate the comparison.
+A passive five-hour checkpoint and 24-hour journal review are scheduled.
 
 ## Five-hour baseline for the scheduled review
 

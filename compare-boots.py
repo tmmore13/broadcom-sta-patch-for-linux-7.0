@@ -1,6 +1,7 @@
 """Read-only journal comparison. Print counters and timing, never journal text."""
 import argparse
 import json
+import os
 from pathlib import Path
 import statistics
 import subprocess
@@ -9,11 +10,28 @@ import time
 parser = argparse.ArgumentParser()
 parser.add_argument("--seconds", type=int, default=120)
 parser.add_argument("--baseline", action="store_true", help="also report the first five hours of the previous boot")
+parser.add_argument("--pin", action="store_true", help="save this boot pair once for subsequent passive reviews")
 args = parser.parse_args()
 if args.seconds < 1 or args.seconds > 86400:
     parser.error("select a window of 1 to 86400 seconds")
-if Path("/sys/module/wl/srcversion").read_text().strip() != "84AE1E32380296728D0351A":
-    raise SystemExit("Unexpected live source ID; check the boot history before comparing.")
+pair = Path(__file__).resolve().parent / "build" / "trial-boots.json"
+live = Path("/proc/sys/kernel/random/boot_id").read_text().strip().replace("-", "")
+if args.pin or not pair.exists():
+    if Path("/sys/module/wl/srcversion").read_text().strip() != "84AE1E32380296728D0351A":
+        raise SystemExit("Unexpected live source ID; check the boot history before comparing.")
+    first = subprocess.check_output(["journalctl", "-b", "-1", "-n", "1", "-o", "json",
+                                     "--output-fields=_BOOT_ID", "--no-pager"], text=True)
+    boots = [json.loads(first)["_BOOT_ID"], live]
+    if args.pin:
+        pair.parent.mkdir(exist_ok=True)
+        with os.fdopen(os.open(pair, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as f:
+            json.dump(boots, f)
+else:
+    boots = json.loads(pair.read_text())
+    if boots[1] == live:
+        module = Path("/sys/module/wl/srcversion")
+        if not module.exists() or module.read_text().strip() != "84AE1E32380296728D0351A":
+            raise SystemExit("Trial module changed; cannot attribute the full boot to the candidate.")
 
 
 def read_boot(boot):
@@ -95,9 +113,14 @@ def report(label, events, seconds):
         print("  no connection record; verify journal coverage")
 
 
-previous, previous_end = read_boot(-1)
-current, _ = read_boot(0)
-end = min(args.seconds, int(time.clock_gettime(time.CLOCK_MONOTONIC)))
+previous, previous_end = read_boot(boots[0])
+current, trial_end = read_boot(boots[1])
+if live == boots[1]:
+    trial_end = int(time.clock_gettime(time.CLOCK_MONOTONIC))
+else:
+    print("Trial boot ended; reporting only through the last available journal record.")
+end = min(args.seconds, trial_end)
+print(f"Coverage: {end}/{args.seconds} requested monotonic seconds")
 common = min(end, previous_end, 18000)  # exclude old boot's shutdown and final partial hour
 if args.baseline and previous_end >= 18000 and common < 18000:
     report("previous boot (reference only)", previous, 18000)
