@@ -1,0 +1,24 @@
+--- a/amd64/src/wl/sys/wl_cfg80211_hybrid.c
++++ b/amd64/src/wl/sys/wl_cfg80211_hybrid.c
+@@ -1095,12 +1095,19 @@
+ 	join_params.ssid.SSID_len = min(sizeof(join_params.ssid.SSID), sme->ssid_len);
+ 	memcpy(&join_params.ssid.SSID, sme->ssid, join_params.ssid.SSID_len);
+ 	join_params.ssid.SSID_len = htod32(join_params.ssid.SSID_len);
+-	memcpy(&join_params.params.bssid, &ether_bcast, ETHER_ADDR_LEN);
++	if (sme->bssid)
++		memcpy(&join_params.params.bssid, sme->bssid, ETHER_ADDR_LEN);
++	else
++		memcpy(&join_params.params.bssid, &ether_bcast, ETHER_ADDR_LEN);
+ 
+ 	memcpy(wl->profile->ssid.SSID, &join_params.ssid.SSID, join_params.ssid.SSID_len);
+ 	wl->profile->ssid.SSID_len = join_params.ssid.SSID_len;
+ 
+-	wl_ch_to_chanspec(sme->channel, &join_params, &join_params_size);
++	if (sme->channel) {
++		wl_ch_to_chanspec(sme->channel, &join_params, &join_params_size);
++	} else if (sme->bssid) {
++		join_params_size += WL_ASSOC_PARAMS_FIXED_SIZE;
++	}
+ 	WL_DBG(("join_param_size %u\n", (unsigned int)join_params_size));
+ 
+ 	if (join_params.ssid.SSID_len < IEEE80211_MAX_SSID_LEN) {

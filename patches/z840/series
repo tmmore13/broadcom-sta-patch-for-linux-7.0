@@ -1,2 +1,3 @@
 49-validate-open-objects-before-vendor-link.patch
 50-avoid-uninitialized-radio-state-on-query-error.patch
+51-retain-installed-explicit-BSSID-selection.patch
