@@ -58,3 +58,10 @@ no confirmation at 900 s. Confirmation, transient loss, failure to restore, a
 second trial boot and the original installation boot were also checked.
 `systemd-analyze verify` accepted the unit. Live preflight found connected wls5,
 gateway replies and established xrdp. No real automatic recovery has been exercised.
+
+`python3 test-observation.py`: four synthetic journal tests passed. The CLI
+combines repeated disconnect notifications into a single recovery interval,
+reports unfinished intervals separately, rejects a missing kernel boot marker,
+limits a shortened trial to available records and separates the matched five
+hours from a longer candidate observation. These fixtures test the measurement
+method only; they do not supply runtime evidence for the candidate.

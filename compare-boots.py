@@ -100,6 +100,11 @@ def report(label, events, seconds):
             intervals.append(t - lost)
             lost = None
     print(label, f"first {seconds}s", *(f"{k}={len(v)}" for k, v in times.items()))
+    outcomes = len(times["activated"]) + len(times["failed"])
+    if outcomes:
+        print(f"  successful NetworkManager activations={len(times['activated'])}/{outcomes} recorded outcomes")
+    else:
+        print("  no NetworkManager activation outcomes; activation rate unavailable")
     if times["connected"]:
         print(f"  first connection {times['connected'][0]:.2f}s after kernel start")
     if intervals:
@@ -111,6 +116,8 @@ def report(label, events, seconds):
         print(f"  unmatched disconnect at cutoff: at least {seconds-lost:.2f}s")
     if not times["connected"]:
         print("  no connection record; verify journal coverage")
+    if seconds < 18000:
+        print(f"  five-hour comparison pending: {18000-seconds}s outside this window")
 
 
 previous, previous_end = read_boot(boots[0])
