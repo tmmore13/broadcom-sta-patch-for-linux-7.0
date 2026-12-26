@@ -1,0 +1,19 @@
+--- a/amd64/Makefile
++++ b/amd64/Makefile
+@@ -194,6 +194,16 @@
+ # SOFTWARE.
+ wl.o: override objtool-enabled =
+ 
++# KLP_BUILD defers objtool until the composite link, which includes
++# unprocessable vendor code. Validate compiler-built objects before it.
++# Do not split IBT sealing or LTO across translation units.
++ifeq ($(CONFIG_KLP_BUILD),y)
++ifneq ($(CONFIG_X86_KERNEL_IBT)$(CONFIG_LTO_CLANG),)
++$(error wl: unsupported delayed IBT/LTO validation)
++endif
++$(addprefix $(obj)/,$(wl-objs)): private override objtool-enabled := y
++endif
++
+ all:
+ 	KBUILD_NOPEDANTIC=1 make -C $(KBUILD_DIR) M=`pwd`
+ 
