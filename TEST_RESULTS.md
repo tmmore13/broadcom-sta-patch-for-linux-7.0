@@ -36,7 +36,12 @@ Both saved modules passed the verifier. The owner also confirmed that the saved
 -48 initramfs matched the current boot image byte for byte and its wl srcversion
 `17EE991266391486EE9A1FD` matched the loaded module. This differs from the
 -48 on-disk module. Rollback therefore restores the saved boot images separately.
-Actual downgrade, module loading, authentication, suspend, band and
+The owner's installation log reports successful guarded installation, both boot
+image updates and successful rollback preflight at 02:09:10 on Dec 26. Independent
+checks showed package `6.30.223.271-29ubuntu1+z840.1`, both DKMS instances installed,
+both on-disk srcversions `84AE1E32380296728D0351A`, and the guard loaded, enabled
+and inactive until next boot. Live wl was still `17EE991266391486EE9A1FD`.
+Actual downgrade, trial module loading, authentication, suspend, band and
 power tests, throughput, latency and extended soak: **not run**. No speed or
 disconnect-rate improvement has been measured.
 
