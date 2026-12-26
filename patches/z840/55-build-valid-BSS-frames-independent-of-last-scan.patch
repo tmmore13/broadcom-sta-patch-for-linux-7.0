@@ -1,0 +1,45 @@
+--- a/amd64/src/wl/sys/wl_cfg80211_hybrid.c
++++ b/amd64/src/wl/sys/wl_cfg80211_hybrid.c
+@@ -2101,7 +2101,6 @@
+ 	struct ieee80211_mgmt *mgmt;
+ 	struct ieee80211_channel *channel;
+ 	struct wl_cfg80211_bss_info *notif_bss_info;
+-	struct wl_cfg80211_scan_req *sr = wl_to_sr(wl);
+ 	struct beacon_proberesp *beacon_proberesp;
+ 	struct cfg80211_bss *cbss = NULL;
+ 	s32 mgmt_type;
+@@ -2111,6 +2110,11 @@
+ 	u8 *notify_ie;
+ 	size_t notify_ielen;
+ 
++	if (dtoh32(bi->length) < sizeof(*bi) ||
++	    bi->SSID_len > sizeof(bi->SSID) ||
++	    dtoh16(bi->ie_offset) > dtoh32(bi->length) ||
++	    dtoh32(bi->ie_length) > dtoh32(bi->length) - dtoh16(bi->ie_offset))
++		return -EINVAL;
+ 	if (dtoh32(bi->length) > WL_BSS_INFO_MAX) {
+ 		WL_DBG(("Beacon is larger than buffer. Discarding\n"));
+ 		return -E2BIG;
+@@ -2127,9 +2131,8 @@
+ 	notif_bss_info->rssi = bi->RSSI;
+ 	memcpy(mgmt->bssid, &bi->BSSID, ETHER_ADDR_LEN);
+ 	mgmt_type = wl->active_scan ?	IEEE80211_STYPE_PROBE_RESP : IEEE80211_STYPE_BEACON;
+-	if (!memcmp(bi->SSID, sr->ssid.SSID, bi->SSID_len)) {
+-		mgmt->frame_control = cpu_to_le16(IEEE80211_FTYPE_MGMT | mgmt_type);
+-	}
++	/* A join refresh need not match the previous directed scan. */
++	mgmt->frame_control = cpu_to_le16(IEEE80211_FTYPE_MGMT | mgmt_type);
+ 	beacon_proberesp = wl->active_scan ? (struct beacon_proberesp *)&mgmt->u.probe_resp :
+ 	                   (struct beacon_proberesp *)&mgmt->u.beacon;
+ 	beacon_proberesp->timestamp = 0;
+@@ -2464,10 +2467,6 @@
+ 				 wl->extra_buf, WL_EXTRA_BUF_MAX) ||
+ 		    memcmp(&bi->BSSID, &wl->bssid, ETHER_ADDR_LEN) ||
+ 		    dtoh32(bi->length) > WL_EXTRA_BUF_MAX - sizeof(u32) ||
+-		    dtoh32(bi->length) < sizeof(*bi) ||
+-		    bi->SSID_len > sizeof(bi->SSID) ||
+-		    dtoh16(bi->ie_offset) > dtoh32(bi->length) ||
+-		    dtoh32(bi->ie_length) > dtoh32(bi->length) - dtoh16(bi->ie_offset) ||
+ 		    wl_inform_single_bss(wl, bi)) {
+ 			rtnl_unlock();
+ 			break;

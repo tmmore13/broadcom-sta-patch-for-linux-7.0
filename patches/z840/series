@@ -4,3 +4,4 @@
 52-pin-BSS-through-connect-and-roam-completion.patch
 53-preserve-pending-joins-across-stray-link-down.patch
 54-bound-and-replace-association-IE-buffers.patch
+55-build-valid-BSS-frames-independent-of-last-scan.patch
