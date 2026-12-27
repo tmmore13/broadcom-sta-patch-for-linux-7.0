@@ -4,22 +4,31 @@ set -euo pipefail
 cd "$(dirname "$(realpath "$0")")"
 source ./verify-backup.sh
 [[ $# == 2 && $1 == --install-with-one-fallback-reboot && $EUID == 0 ]] || fail 'requires approval, root and --install-with-one-fallback-reboot FULL_SNAPSHOT'
-"$here/check-boot-module.sh" "$2"
 snap=$(realpath -e "$2")
-receipt=$private/trial-${snap##*/}
+verify "$snap"
+old=$private/trial-${snap##*/}
+receipt=$old.z840.2
 [[ ! -e $receipt ]] || fail 'a trial already exists for this snapshot'
-[[ $(installed "$pkg") == "installed $stock" ]] || fail 'wrong installed version'
-[[ $(uname -r) == "${kernels[0]}" || $(uname -r) == "${kernels[1]}" ]] || fail 'untested kernel'
+[[ $(installed "$pkg") == "installed $experiment" ]] || fail 'expected z840.1'
+[[ $(uname -r) == "${kernels[1]}" && $(cat /sys/module/wl/srcversion) == 84AE1E32380296728D0351A ]] || fail 'unexpected live driver'
+[[ -d $old && ! -L $old && $(stat -c %u:%a "$old") == 0:700 && -f $old/accepted && ! -e $old/armed ]] || fail 'expected accepted first trial'
+"$old/restore-driver.sh" --snapshot "$snap" --dry-run
+experiment=$stock+z840.2
 [[ $(dkms status -m broadcom-sta -v "$ver") == "$(printf "broadcom-sta/$ver, %s, x86_64: installed\n" "${kernels[@]}")" ]] || fail 'unexpected DKMS inventory'
-tar --sort=name --mtime=@0 --owner=0 --group=0 -cf - -C / "$src" "$override" "$blacklist" | cmp - "$2/driver.tar"
+for f in "$override" "$blacklist"; do tar -xOf "$snap/driver.tar" "$f" | cmp - "/$f"; done
+printf '%s  %s\n' ac615eb579108465e28726514b13ce90e2f43bf45fca97c55bdfb32cb73d7b54 "$old/candidate.deb" | sha256sum -c -
+tmp=$(mktemp -d "$private/check.XXXXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+dpkg-deb -x "$old/candidate.deb" "$tmp"
+diff -qr "$tmp/$src" "/$src"
 for k in "${kernels[@]}"; do
-    cmp "$(module "$k")" "$2/$k.ko.zst"
-    tar -xOf "$snap/state.tar" "boot/initrd.img-$k" | cmp - "/boot/initrd.img-$k"
+    [[ $(modinfo -k "$k" -F srcversion wl) == 84AE1E32380296728D0351A ]] || fail "unexpected old wl $k"
 done
-candidate=out/${pkg}_${experiment}_amd64.deb
-sha256sum "$candidate" | cmp - out/SHA256SUMS
+candidate=out/z840.2/${pkg}_${experiment}_amd64.deb
+sha256sum "$candidate" | cmp - out/z840.2/SHA256SUMS
 [[ $(dpkg-deb -f "$candidate" Version) == "$experiment" && $(dpkg-deb -f "$candidate" Package) == "$pkg" ]] || fail 'wrong package'
-unit=wl-z840-guard.service
+unit=wl-z840-2-guard.service
+[[ $(systemctl is-enabled wl-z840-guard.service || :) == disabled && $(systemctl is-active wl-z840-guard.service || :) == inactive ]] || fail 'prior guard not retired'
 [[ ! -e /etc/systemd/system/$unit && ! -L /etc/systemd/system/$unit ]] || fail 'existing guard; inspect it first'
 [[ $snap =~ ^/root/broadcom-driver-backup/full\.[a-zA-Z0-9.]+$ ]] || fail 'bad snapshot path'
 systemctl is-enabled --quiet xrdp
@@ -29,7 +38,10 @@ mkdir -m700 "$receipt"
 install -m700 restore-driver.sh verify-backup.sh rdp-guard.py "$receipt/"
 install -m600 RECOVERY.md "$receipt/"
 install -m600 "$candidate" "$receipt/candidate.deb"
-printf '%s  %s\n' ac615eb579108465e28726514b13ce90e2f43bf45fca97c55bdfb32cb73d7b54 "$receipt/candidate.deb" | sha256sum -c -
+printf '%s  %s\n' b2834d254c77adcfe25335c0c4e22a9d6c4958ed5246b7431aabf2b8f3c50865 "$receipt/candidate.deb" | sha256sum -c -
+tar -C / -cf "$receipt/before.tar" "$src" var/lib/dkms/broadcom-sta etc/dkms "$blacklist" boot/initrd.img-7.0.0-{44,48}-generic "lib/modules/${kernels[0]}/updates/dkms/wl.ko.zst" "lib/modules/${kernels[1]}/updates/dkms/wl.ko.zst"
+sha256sum "$receipt/before.tar" > "$receipt/before.sha256"
+sha256sum -c "$receipt/before.sha256"
 echo "Offline recovery scripts: $receipt"
 printf '%s\n' "$snap" > "$receipt/snapshot"
 cat /proc/sys/kernel/random/boot_id > "$receipt/install-boot"
@@ -66,7 +78,7 @@ done
 sha256sum /boot/initrd.img-7.0.0-{44,48}-generic > "$receipt/boot.sha256"
 for k in "${kernels[@]}"; do
     check_module "$(module "$k")" "$k"
-    [[ $(modinfo -k "$k" -F srcversion wl) == "$(modinfo -F srcversion "build/z840/$k/msi/wl.ko")" ]] || fail "unexpected module $k"
+    [[ $(modinfo -k "$k" -F srcversion wl) == 142F2158BAA468AFD5AF57B ]] || fail "unexpected module $k"
     image=/boot/initrd.img-$k
     3cpio --list "$image" > "$receipt/$k.list"
     mapfile -t entries < <(grep -E '(^|/)wl[.]ko([.](zst|xz|gz))?$' "$receipt/$k.list")

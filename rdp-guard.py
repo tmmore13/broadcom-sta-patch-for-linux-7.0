@@ -10,8 +10,8 @@ import sys
 import time
 
 DIR = Path(__file__).resolve().parent
-UNIT = "wl-z840-guard.service"
-EXPECTED = "84AE1E32380296728D0351A"
+UNIT = "wl-z840-2-guard.service"
+EXPECTED = "142F2158BAA468AFD5AF57B"
 BOOT = Path("/proc/sys/kernel/random/boot_id")
 STATE = DIR / "armed"
 

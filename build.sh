@@ -8,13 +8,14 @@ cd "$(dirname "$(realpath "$0")")"
 variant=${1:-z840}
 case $variant in baseline|debian|z840) ;; *) exit 2;; esac
 v=6.30.223.271
-version=$v-29ubuntu1+z840.1
+version=$v-29ubuntu1+z840.2
 stock=${STOCK_DEB:-$HOME/broadcom-driver-backup/20261226T041905Z/pristine-packages/broadcom-sta-dkms_${v}-29ubuntu1_amd64.deb}
 echo "5a9ca3537df630eed1cfd99cf46e04ec8b18b165c86d8103c503857c13378794  $stock" | sha256sum -c -
 t=$(mktemp -d /tmp/wl.XXXXXXXX)
 trap 'rm -rf -- "$t"' EXIT
 out=$PWD/build/$variant
-mkdir -p "$out" out
+if [[ $variant == z840 ]]; then out=$PWD/build/z840.2; fi
+mkdir -p "$out" out/z840.2
 root=$t/pkg
 src=$root/usr/src/broadcom-sta-$v
 dpkg-deb -R "$stock" "$root"
@@ -66,6 +67,6 @@ done
 sed -i "s/^Version: .*/Version: $version/; /^Installed-Size:/d; s/^Description: /Description: EXPERIMENTAL Z840 - /" "$root/DEBIAN/control"
 install -m644 upstream/lib/LICENSE.txt "$root/usr/share/doc/broadcom-sta-dkms/LICENSE.Broadcom"
 (cd "$root" && find usr -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum > DEBIAN/md5sums)
-package=out/broadcom-sta-dkms_${version}_amd64.deb
+package=out/z840.2/broadcom-sta-dkms_${version}_amd64.deb
 dpkg-deb --root-owner-group -b "$root" "$package"
-sha256sum "$package" > out/SHA256SUMS
+sha256sum "$package" > out/z840.2/SHA256SUMS

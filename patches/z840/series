@@ -6,3 +6,4 @@
 54-bound-and-replace-association-IE-buffers.patch
 55-build-valid-BSS-frames-independent-of-last-scan.patch
 56-check-event-index-before-dispatch.patch
+57-release-old-link-on-failed-reassociation.patch

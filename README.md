@@ -1,5 +1,12 @@
 # Broadcom STA (wl) Wireless Driver Patches for Linux 7.0 (Ubuntu 26.04)
 
+> **Trial failure:** z840.1 stopped reconnecting after a failed reassociation.
+> The [longer observation](BENCHMARK.md#interrupted-trial-sustained-failure-before-reboot)
+> supersedes the early improvement claims below. Do not use the z840.1
+> installation instructions. z840.2 is an offline-tested candidate only.
+> Its guarded installer requires the original Z840 backup and an accepted
+> first trial. Packages in `out/` are local build outputs, excluded from Git.
+
 Patched and modernized version of the Broadcom STA (`wl`) wireless driver (`broadcom-sta-dkms` 6.30.223.271) optimized for modern Linux kernels (Linux 7.0+), specifically tested on Ubuntu 26.04 LTS (Resolute Raccoon).
 
 ---

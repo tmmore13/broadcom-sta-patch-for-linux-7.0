@@ -1,0 +1,26 @@
+--- a/amd64/src/wl/sys/wl_cfg80211_hybrid.c
++++ b/amd64/src/wl/sys/wl_cfg80211_hybrid.c
+@@ -2540,7 +2540,12 @@
+ 				bss = wl_join_bss(wl);
+ 		}
+ 		if (!bss) {
+-			if (completed) {
++			/* A failed reassociation can arrive without LINK down.
++			 * A timeout alone leaves cfg80211's old link connected. */
++			bool old_link = test_and_clear_bit(WL_STATUS_CONNECTED,
++							  &wl->status);
++
++			if (completed || old_link) {
+ 				scb_val_t leave = {};
+ 
+ 				memcpy(&leave.ea, &wl->bssid, ETHER_ADDR_LEN);
+@@ -2553,6 +2558,9 @@
+ 			wl_init_prof(wl->profile);
+ 			cfg80211_connect_timeout(ndev, NULL, NULL, 0, GFP_KERNEL,
+ 					 NL80211_TIMEOUT_UNSPECIFIED);
++			if (old_link)
++				cfg80211_disconnected(ndev, WLAN_REASON_DEAUTH_LEAVING,
++						      NULL, 0, true, GFP_KERNEL);
+ 			return err;
+ 		}
+ 		wl->profile->active = true;

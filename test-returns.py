@@ -4,7 +4,7 @@ from subprocess import check_output
 
 for abi in (44, 48):
     for variant, mode in [('baseline','standard'), ('debian','standard'),
-                          ('z840','standard'), ('z840','msi')]:
+                          ('z840.2','standard'), ('z840.2','msi')]:
         ko = Path(__file__).parent / 'build' / variant / f'7.0.0-{abi}-generic' / mode / 'wl.ko'
         targets, sites = set(), set()
         section = ''
@@ -17,5 +17,5 @@ for abi in (44, 48):
                 fields = line.split()
                 sites.add((fields[4], int(fields[-1], 16)))
         print(abi, variant, mode, 'covered', len(targets & sites), 'of', len(targets))
-        if not targets or (variant == 'z840' and targets != sites):
+        if not targets or (variant == 'z840.2' and targets != sites):
             raise SystemExit('Unexpected thunk metadata')

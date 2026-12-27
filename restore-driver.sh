@@ -3,6 +3,11 @@ set -euo pipefail
 source "$(dirname "$(realpath "$0")")/verify-backup.sh"
 [[ $# == 3 && $1 == --snapshot && ( $3 == --dry-run || $3 == --apply-z840-rollback ) ]] || fail 'usage: restore-driver.sh --snapshot DIR (--dry-run | --apply-z840-rollback)'
 snap=$(realpath -e -- "$2")
+receipt=$private/trial-${snap##*/}
+if [[ $(installed "$pkg") == "installed $stock+z840.2" ]]; then
+    experiment=$stock+z840.2
+    receipt+=.z840.2
+fi
 if [[ $3 == --dry-run ]]; then
     echo "DRY RUN: only $pkg $experiment -> $stock"
     echo 'Save current files; unpack Ubuntu deb; restore local source, blacklist and MSI override before configure.'
@@ -13,7 +18,6 @@ else
 fi
 verify "$snap"
 [[ $(installed "$pkg") == "installed $experiment" ]] || fail 'exact experiment required'
-receipt=$private/trial-${snap##*/}
 [[ -d $receipt && ! -L $receipt && $(stat -c %u:%a "$receipt") == 0:700 ]] || fail 'missing trusted install receipt'
 sha256sum /boot/initrd.img-7.0.0-{44,48}-generic | cmp - "$receipt/boot.sha256" || fail 'boot images changed since installation; review before rollback'
 [[ $(dpkg --print-architecture) == amd64 && -d /$src && ! -L /$src ]] || fail 'unexpected host or source'
