@@ -1,5 +1,22 @@
 # What the evidence supports
 
+## Failed reassociation on z840.1
+
+The last switch to another AP timed out without a disconnect notification.
+In the station completion path, a failed SET_SSID or an incomplete join can
+reset the profile while leaving WL_STATUS_CONNECTED set. Linux v7.0
+[`__cfg80211_connect_result`](https://github.com/torvalds/linux/blob/v7.0/net/wireless/sme.c#L833)
+releases BSS references on timeout but does not clear `wdev->connected`.
+`cfg80211_connect` then rejects a fresh attempt without a previous BSSID
+with `-EALREADY`. The journal does not capture the actual errno or firmware
+events. This is a reproducible mechanism consistent with the observed stall.
+
+Patch 57 consumes the old link flag once, requests disassociation and reports
+a local disconnect after the timeout when the prior link was still marked up.
+If link-down already consumed that flag, no second disconnect is sent.
+Hardware validation is pending. This addresses retry blocking, not the cause
+of the initial timeout or intermittent radio losses.
+
 ## Connect result at 21:35:37
 
 The Dec 25 kernel capture for 7.0.0-48 includes `__cfg80211_connect_result`

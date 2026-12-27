@@ -1,6 +1,7 @@
 build/
 out/
 *.deb
+__pycache__/
 research/**/dl/
 research/analysis-iovars/
 research/community/

@@ -67,3 +67,28 @@ reports unfinished intervals separately, rejects a missing kernel boot marker,
 limits a shortened trial to available records and separates the matched five
 hours from a longer candidate observation. These fixtures test the measurement
 method only; they do not supply runtime evidence for the candidate.
+
+## z840.2 reassociation repair (offline only)
+
+Both 7.0.0-44 and -48 passed standard, MSI and isolated DKMS builds. Each
+new module covered 227/227 return sites. The pahole version warning remains.
+`test-events.py` exercised the packaged event code with simulated cfg80211
+state. Both failed reassociation and incomplete join blocked the modeled
+retry on z840.1; both allowed a new successful join on z840.2. Duplicate
+events, earlier link-down and successful reassociation assertions passed.
+Six observation tests and seven mocked guard cases passed. The new systemd
+unit passed offline verification. No live upgrade or rollback was exercised.
+
+## z840.2 five-hour observation — 26 December 2026
+
+The pinned three-boot comparison covered 18,000/18,000 monotonic seconds on all
+three boots; no window was truncated and no gap was open at the cutoff. z840.2:
+3 gaps (12.06 s, 54.69 s, 8.20 s; total 74.95 s), 4 disconnect notifications
+(1 marked local), 1 authentication timeout, 8 status-1 rejections, 0 driver
+request failures, 0 kernel warnings, 2 successful and 1 failed activation, 4
+signal monitoring warnings. z840.1 in the same window had 9 gaps totalling 101.87
+s and Ubuntu + MSI had 3 gaps totalling 173.30 s with 2 kernel warnings. Every
+z840.2 gap ended in a successful connection, so retry blocking was not observed
+inside five hours; the z840.1 stall began later and is reported separately in
+[BENCHMARK.md](BENCHMARK.md). Journal coverage for z840.2 currently ends just
+past this checkpoint, so the 24-hour review remains pending.

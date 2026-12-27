@@ -20,9 +20,9 @@ class Observation(unittest.TestCase):
                 lines.append(dict(__MONOTONIC_TIMESTAMP=0, _TRANSPORT="kernel",
                                   MESSAGE="Linux version test"))
             for timestamp, event in events:
-                lines.append(dict(__MONOTONIC_TIMESTAMP=timestamp * 1000000,
+                lines.append(dict(__MONOTONIC_TIMESTAMP=round(timestamp * 1000000),
                                   _SYSTEMD_UNIT="wpa_supplicant.service",
-                                  MESSAGE="wls5: CTRL-EVENT-" + event + " "))
+                                  MESSAGE="wls5: " + (event if event.startswith("Association ") else "CTRL-EVENT-" + event) + " "))
             (root / "journalctl").write_text("#!/bin/sh\ncat <<'END'\n" +
                                              "\n".join(map(json.dumps, lines)) + "\nEND\n")
             (root / "journalctl").chmod(0o700)
@@ -49,6 +49,14 @@ class Observation(unittest.TestCase):
         result = self.run_case([(50, "CONNECTED")], kernel=False)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Missing journal boot start", result.stderr)
+
+    def test_silent_stall_without_disconnect(self):
+        failure = "Association request to the driver failed"
+        result = self.run_case([(5, "CONNECTED"), (30, failure), (60.5, failure)])
+        self.assertIn("request_failed=2", result.stdout)
+        self.assertIn("no recorded recovery after activation loss/request failure for 30.50s", result.stdout)
+        recovered = self.run_case([(5, "CONNECTED"), (30, failure), (60, "CONNECTED")])
+        self.assertNotIn("no recorded recovery", recovered.stdout)
 
     def test_all_rejections(self):
         result = self.run_case([(1, "ASSOC-REJECT status_code=1"),

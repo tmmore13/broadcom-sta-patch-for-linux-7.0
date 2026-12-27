@@ -17,8 +17,8 @@ Snapshot `20261226T041905Z`: 60 successful and 52 failed activations;
 306 disconnects (232 marked locally generated), 35 association rejections,
 46 failed scans and 88 temporary network disable events. There were 133 authentication
 timeout messages and 35 status-16 reports. These counts may describe overlapping
-attempts. The historical trace spans different builds. Candidate hardware measurements
-are unavailable; see TEST_RESULTS.md for the isolated comparison.
+attempts. The historical trace spans different builds. See below for the matched
+hardware trial.
 
 At 2026-12-26 07:35:36 UTC (16,289 seconds uptime), the current -48 boot
 logged 4 connections, 10 disconnects (8 locally generated), 4 authentication
@@ -47,9 +47,88 @@ speed difference. Both windows predate the historical sme.c warning at about
 `build/trial-boots.json` (private, ignored by Git). Subsequent reports use those
 boots even after a restart. If the trial ends, the report stops at the last
 available boot record. Missing retained logs can invalidate the comparison.
-A passive five-hour checkpoint and 24-hour journal review are scheduled.
+The five-hour checkpoint is complete. The separate 24-hour review remains scheduled.
 
-## Five-hour baseline for the scheduled review
+## Matched five-hour results (z840.1) — 26 December 2026
+
+`python3 compare-boots.py --seconds 18000` covered **18,000/18,000 monotonic
+seconds on each boot**. The candidate reconnected sooner but lost association
+more often. The early 4,740-second comparison understated the interruption count:
+eight of the nine candidate gaps occurred later.
+
+| Metric | Ubuntu + MSI | z840.1 |
+|---|---:|---:|
+| Connections | 4 | 10 |
+| Disconnect notifications (marked local) | 10 (8) | 12 (5) |
+| Completed gaps / open at cutoff | 3 / 0 | 9 / 0 |
+| Mean / median gap (s) | 57.77 / 28.73 | 11.32 / 10.73 |
+| Longest gap (s) | 140.04 | 21.33 |
+| Total time in gaps (s, before rounding individual gaps) | 173.30 | 101.87 |
+| Authentication timeouts | 4 | 3 |
+| Association rejections | 8 (all status 16) | 13 (all status 1) |
+| NetworkManager activations: successful / failed | 4 / 1 | 5 / 4 |
+| Exits from activated: unmanaged / user-requested / supplicant-timeout | 1 / 1 / 1 | 0 / 0 / 4 |
+| Scan failures | 0 | 0 |
+| Kernel `WARNING:` messages | 2 | 0 |
+| Return-thunk / sme.c warnings | 1 / 1 | 0 / 0 |
+| Signal monitoring warnings (all interfaces) | 2 | 10 |
+
+Candidate gaps in chronological order (seconds): 1.05, 20.23, 7.70, 1.27,
+17.27, 10.73, 2.23, 20.05, 21.33. Each of the four longest included a
+NetworkManager supplicant timeout and a failed activation. The earlier baseline
+included two management transitions detailed below; workloads were uncontrolled.
+One long baseline gap dominates the total.
+
+The kernel warnings did not recur. Wireless instability persists. Changed
+failure reporting can shift rejection codes (see [ROOT_CAUSE.md](ROOT_CAUSE.md)),
+so zero status-16 events cannot establish that authentication is fixed.
+Investigate repeated timeouts and status-1 rejections in the 24-hour review
+before selecting another driver change. These logs cannot establish which side
+initiated a disconnect, throughput, or continuity of IP traffic.
+
+### Five-hour z840.2 comparison — 26 December 2026
+
+`python3 compare-boots.py --z840-2 --seconds 18000 --baseline` covered
+**18,000/18,000 monotonic seconds on all three boots**. No window was interrupted:
+each boot has journal records through the full five hours and no gap was open at
+the cutoff. The pinned boot triple was reused, not reselected.
+
+| Metric | Ubuntu + MSI | z840.1 | z840.2 |
+|---|---:|---:|---:|
+| Connections | 4 | 10 | 4 |
+| Disconnect notifications (marked local) | 10 (8) | 12 (5) | 4 (1) |
+| Completed gaps / open at cutoff | 3 / 0 | 9 / 0 | 3 / 0 |
+| Mean / median gap (s) | 57.77 / 28.73 | 11.32 / 10.73 | 24.98 / 12.06 |
+| Longest gap (s) | 140.04 | 21.33 | 54.69 |
+| Total time in gaps (s) | 173.30 | 101.87 | 74.95 |
+| Authentication timeouts | 4 | 3 | 1 |
+| Association rejections | 8 (status 16) | 13 (status 1) | 8 (status 1) |
+| Driver association-request failures | 0 | 0 | 0 |
+| Unrecovered stall inside the window | none | none | none |
+| NetworkManager activations: successful / failed | 4 / 1 | 5 / 4 | 2 / 1 |
+| Exits from activated state | 3 (unmanaged, user-requested, supplicant-timeout) | 4 (supplicant-timeout) | 0 |
+| Scan failures | 0 | 0 | 0 |
+| Kernel `WARNING:` messages | 2 | 0 | 0 |
+| Return-thunk / sme.c warnings | 1 / 1 | 0 / 0 | 0 / 0 |
+| Signal monitoring warnings (all interfaces) | 2 | 10 | 4 |
+
+z840.2 gaps, chronological: **12.06 s** at 1515.33 s after boot (two status-1
+rejections), **54.69 s** at 12706.58 s (two authentication timeouts and five
+status-1 rejections spread across supplicant retry rounds, including temporary
+disable and re-enable cycles), and **8.20 s** at 13735.34 s (one status-1
+rejection). All three ended in a successful connection, so retries were never
+blocked inside this window. The z840.1 stall described below began outside the
+five-hour limit and is not part of these aggregates.
+
+Within five hours z840.2 improves on both earlier drivers for association churn
+(4 vs 12 disconnect notifications), authentication timeouts (1 vs 3-4) and total
+disconnected time (74.95 s). It recorded no driver request failure, one failed
+activation, and no kernel warning of any kind. Its one long episode still needed
+54.69 s to recover, so instability is reduced rather than removed. Workloads
+were uncontrolled; these logs cannot attribute a gap to the radio, the access
+point or the driver, and cannot measure IP-level impact.
+
+### Baseline timing and 24-hour comparison method
 
 `python3 compare-boots.py --seconds 86400 --baseline` limits the paired window
 to 18,000 seconds, excluding the previous boot's final partial hour and shutdown.
@@ -95,6 +174,23 @@ packets with zero reported RX/TX errors. `wl_linux.c` copies interface counts
 from the vendor statistics structure. Its byte counters are 32-bit and can wrap;
 the same assignment block does not populate drop counters. A single snapshot
 does not establish throughput, end-to-end loss or lack of regressions.
+
+## Interrupted trial: sustained failure before reboot
+
+The z840.1 boot ended at 47,615.008035 seconds of journal coverage (13 h
+13 min 35 s). It cannot supply a 24-hour result. Across this boot there were
+31 disconnect messages, 26 completed gaps, 10 authentication timeouts, 21
+status-1 rejections, 5 successful and 183 failed NetworkManager activations,
+and no recorded kernel `WARNING:` messages. The last activation failure fell
+in the fractional final second previously excluded by the reporting script.
+
+At 34,213.80 s the supplicant attempted a different access point while still
+connected. A timeout followed at 34,213.84 s. From 34,214.75 s through the end
+of the journal, 344 association requests failed with no recorded reconnection
+(3 h 43 min 20 s). NetworkManager left activated state at 34,229.00 s.
+There was no matching supplicant disconnect message, so the average completed
+gap of 7.91 s excludes this sustained failure. The outage supersedes the early
+stability claims. No IP-level outage duration was measured.
 
 ## Optional live check
 
